@@ -1,0 +1,22 @@
+# Secretos / entorno
+.env
+**/.env.local
+**/.env.*.local
+
+# .NET
+**/bin/
+**/obj/
+**/logs/
+*.user
+
+# Node / Next.js
+**/node_modules/
+**/.next/
+**/.vercel/
+**/*.tsbuildinfo
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

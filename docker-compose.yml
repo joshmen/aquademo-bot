@@ -1,0 +1,64 @@
+# Chatbot Suite - stack standalone (postgres+pgvector, api .NET, widget Next.js)
+# Uso: copiar .env.example a .env, poner OPENAI_API_KEY, y `docker compose up --build`
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: chatbot_suite_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: handy_user
+      POSTGRES_PASSWORD: handy_pass
+      POSTGRES_DB: handy_chat
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - chatbot_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U handy_user -d handy_chat"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: chatbot_suite_api
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: "http://+:1054"
+      ConnectionStrings__ChatDb: "Host=postgres;Port=5432;Database=handy_chat;Username=handy_user;Password=handy_pass;"
+      Jwt__Secret: "${JWT_SECRET:-DevelopmentSecretKeyThatIsAtLeast256BitsLong_1234567890123456789012345678901234567890}"
+      Jwt__Issuer: "ChatbotSuite"
+      Jwt__Audience: "ChatbotSuiteUsers"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:?falta OPENAI_API_KEY en .env}"
+      INTERNAL_API_KEY: "${INTERNAL_API_KEY:-dev-internal-key-change-me}"
+      CHAT__ALLOWED_ORIGINS: "${CHAT_ALLOWED_ORIGINS:-http://localhost:3020}"
+      CHAT__AGENT_EMAILS: "${CHAT_AGENT_EMAILS:-agente@example.com}"
+      SENDGRID_API_KEY: "${SENDGRID_API_KEY:-}"
+      SENDGRID_FROM_EMAIL: "${SENDGRID_FROM_EMAIL:-no-reply@example.com}"
+      RECAPTCHA_SECRET_KEY: "${RECAPTCHA_SECRET_KEY:-}"
+      SEED_KB: "${SEED_KB:-true}"
+      RUN_MIGRATIONS: "true"
+    ports:
+      - "127.0.0.1:1054:1054"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  widget:
+    build:
+      context: ./widget
+      dockerfile: Dockerfile
+    container_name: chatbot_suite_widget
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_CHATBOT_URL: "${NEXT_PUBLIC_CHATBOT_URL:-http://localhost:1054}"
+    ports:
+      - "127.0.0.1:3020:3000"
+    depends_on:
+      - api
+
+volumes:
+  chatbot_pgdata:
