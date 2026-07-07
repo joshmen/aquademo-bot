@@ -1,5 +1,7 @@
 import { ChatWidget } from '@/components/ChatWidget';
 
+const ADMIN_DEMO_URL = 'https://collaboration-throwing-ice-modems.trycloudflare.com';
+
 const painPoints = [
   ['Mensajes sin contestar', 'Los leads llegan por comentarios, DMs y WhatsApp, pero se pierden cuando nadie responde a tiempo.'],
   ['Preguntas repetidas', 'Precio, cobertura, instalación, mantenimiento y garantías consumen tiempo todos los días.'],
@@ -32,16 +34,22 @@ const leadFields = [
 ];
 
 const offerCards = [
-  ['Página demo', 'Landing bonita para explicar el servicio, beneficios, ahorro, FAQs y botón de conversación.'],
+  ['Página comercial', 'Landing bonita para explicar el servicio, beneficios, ahorro, FAQs y botón de conversación.'],
   ['Agente de leads', 'Bot conectado al chat para responder, calificar y capturar prospectos desde redes o web.'],
-  ['Panel operativo', 'Inbox para revisar conversaciones, tomar handoff humano y dar seguimiento.'],
+  ['Backoffice vivo', 'Inbox para revisar conversaciones, tomar handoff humano y dar seguimiento.'],
+];
+
+const gallery = [
+  ['/demo-assets/family-water.png', 'Experiencia del cliente', 'La página vende el beneficio: comodidad, confianza y ahorro.'],
+  ['/demo-assets/install-tech.png', 'Instalación y servicio', 'El flujo captura datos para cotizar, agendar o mandar técnico.'],
+  ['/demo-assets/backoffice-dashboard.png', 'Operación interna', 'El equipo ve conversaciones, leads y handoffs en un panel.'],
 ];
 
 export default function Home() {
   return (
     <main className="min-h-screen bg-[#f4f8ff] text-[#082452]">
       <div className="bg-[#083b82] px-4 py-2 text-center text-sm font-semibold text-white">
-        Demo white-label · Página + agente de leads para negocios de instalación/cotización
+        Demo white-label · Página + agente + backoffice para negocios que cotizan o instalan
       </div>
 
       <nav className="sticky top-0 z-30 border-b border-blue-100/80 bg-white/85 backdrop-blur-xl">
@@ -57,6 +65,7 @@ export default function Home() {
             <a href="#problema" className="hover:text-blue-700">Problema</a>
             <a href="#como-funciona" className="hover:text-blue-700">Cómo funciona</a>
             <a href="#demo" className="hover:text-blue-700">Demo</a>
+            <a href="#backoffice" className="hover:text-blue-700">Backoffice</a>
             <a href="#paquete" className="hover:text-blue-700">Paquete</a>
           </div>
           <a href="#demo" className="rounded-full bg-[#0b63f6] px-5 py-2.5 text-sm font-black text-white shadow-lg shadow-blue-200 hover:bg-[#064fc5]">
@@ -82,8 +91,8 @@ export default function Home() {
               <a href="#demo" className="rounded-2xl bg-[#0b63f6] px-6 py-4 text-center text-sm font-black text-white shadow-xl shadow-blue-200 hover:bg-[#064fc5]">
                 Ver flujo de lead →
               </a>
-              <a href="#paquete" className="rounded-2xl border border-blue-100 bg-white px-6 py-4 text-center text-sm font-black text-[#083b82] shadow-sm hover:bg-blue-50">
-                Qué se puede vender
+              <a href="#backoffice" className="rounded-2xl border border-blue-100 bg-white px-6 py-4 text-center text-sm font-black text-[#083b82] shadow-sm hover:bg-blue-50">
+                Ver backoffice
               </a>
             </div>
             <div className="mt-10 grid max-w-2xl grid-cols-3 gap-3">
@@ -103,32 +112,28 @@ export default function Home() {
           </div>
 
           <div className="relative z-10">
-            <div className="rounded-[2.5rem] bg-gradient-to-br from-[#0b63f6] via-[#07a7d8] to-[#7dd3fc] p-2 shadow-2xl shadow-blue-200">
-              <div className="rounded-[2rem] bg-white p-5">
-                <div className="rounded-[1.5rem] bg-[#f1f8ff] p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-full bg-white px-3 py-1 text-xs font-black text-blue-700 shadow-sm">Simulación web</span>
-                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-700">Lead activo</span>
-                  </div>
-                  <div className="mt-8 rounded-[1.5rem] bg-white p-5 shadow-sm">
-                    <div className="text-xs font-black uppercase tracking-[0.22em] text-sky-500">Servicio en 3 pasos</div>
-                    <h2 className="mt-3 text-3xl font-black tracking-tight text-[#061b3a]">Agua limpia, instalación rápida, seguimiento incluido.</h2>
-                    <p className="mt-3 text-sm leading-6 text-slate-500">Texto editable para cualquier negocio: filtros, instalación, mantenimiento, citas o cotizaciones.</p>
-                    <div className="mt-5 grid grid-cols-3 gap-2">
-                      {['Cotiza', 'Agenda', 'Instala'].map((x) => <div key={x} className="rounded-2xl bg-blue-50 p-3 text-center text-xs font-black text-blue-700">{x}</div>)}
-                    </div>
-                  </div>
-                  <div className="mt-4 rounded-[1.5rem] bg-[#082452] p-5 text-white">
-                    <div className="text-sm font-bold text-sky-200">Prospecto capturado</div>
-                    <div className="mt-2 text-2xl font-black">Casa · zona centro</div>
-                    <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/20"><div className="h-full w-[78%] rounded-full bg-sky-300" /></div>
-                    <div className="mt-2 text-xs font-semibold text-white/70">78% listo para cotizar</div>
-                  </div>
+            <div className="overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-[#0b63f6] via-[#07a7d8] to-[#7dd3fc] p-2 shadow-2xl shadow-blue-200">
+              <div className="rounded-[2rem] bg-white p-3">
+                <img src="/demo-assets/hero-water.png" alt="Cocina moderna con agua purificada" className="h-[290px] w-full rounded-[1.6rem] object-cover md:h-[360px]" />
+                <div className="grid gap-3 p-4 md:grid-cols-3">
+                  {['Página', 'Agente', 'Backoffice'].map((x) => <div key={x} className="rounded-2xl bg-blue-50 p-3 text-center text-xs font-black text-blue-700">{x}</div>)}
                 </div>
               </div>
             </div>
           </div>
         </div>
+      </section>
+
+      <section className="mx-auto grid max-w-7xl gap-4 px-5 pb-16 lg:grid-cols-3 lg:px-8">
+        {gallery.map(([src, title, text]) => (
+          <article key={title} className="overflow-hidden rounded-[2rem] border border-blue-100 bg-white shadow-sm">
+            <img src={src} alt={title} className="h-56 w-full object-cover" />
+            <div className="p-5">
+              <h3 className="text-lg font-black text-[#061b3a]">{title}</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600">{text}</p>
+            </div>
+          </article>
+        ))}
       </section>
 
       <section id="problema" className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
@@ -140,7 +145,7 @@ export default function Home() {
         <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {painPoints.map(([title, text]) => (
             <div key={title} className="rounded-[1.75rem] border border-blue-100 bg-white p-6 shadow-sm">
-              <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-xl">•</div>
+              <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-xl text-blue-500">•</div>
               <h3 className="text-lg font-black text-[#061b3a]">{title}</h3>
               <p className="mt-3 text-sm leading-6 text-slate-600">{text}</p>
             </div>
@@ -212,7 +217,41 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="paquete" className="bg-white py-16">
+      <section id="backoffice" className="bg-white py-16">
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
+          <div className="flex flex-col justify-center">
+            <div className="text-xs font-black uppercase tracking-[0.25em] text-blue-500">Backoffice en vivo</div>
+            <h2 className="mt-3 text-4xl font-black tracking-tight text-[#061b3a] md:text-5xl">El negocio no solo recibe chats. Recibe operación.</h2>
+            <p className="mt-4 text-lg leading-8 text-slate-600">
+              El panel muestra conversaciones, estado del lead, origen del canal y permite que un humano tome el control cuando conviene.
+            </p>
+            <div className="mt-7 grid gap-3 sm:grid-cols-2">
+              {['Bandeja de conversaciones', 'Handoff humano', 'Origen: web / Instagram / Facebook', 'Seguimiento de leads'].map((x) => (
+                <div key={x} className="rounded-2xl bg-[#f4f8ff] px-4 py-3 text-sm font-black text-[#083b82] ring-1 ring-blue-100">✓ {x}</div>
+              ))}
+            </div>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <a href={ADMIN_DEMO_URL} target="_blank" rel="noreferrer" className="rounded-2xl bg-[#0b63f6] px-6 py-4 text-center text-sm font-black text-white shadow-xl shadow-blue-200 hover:bg-[#064fc5]">
+                Abrir backoffice en vivo →
+              </a>
+              <a href="#demo" className="rounded-2xl border border-blue-100 bg-white px-6 py-4 text-center text-sm font-black text-[#083b82] shadow-sm hover:bg-blue-50">
+                Volver al flujo del cliente
+              </a>
+            </div>
+            <p className="mt-4 text-xs font-semibold text-slate-400">El acceso al admin usa credenciales temporales compartidas por separado.</p>
+          </div>
+          <div className="rounded-[2.5rem] bg-[#f4f8ff] p-3 ring-1 ring-blue-100">
+            <img src="/demo-assets/backoffice-dashboard.png" alt="Vista conceptual del backoffice" className="h-[360px] w-full rounded-[2rem] object-cover shadow-xl shadow-blue-100" />
+            <div className="grid gap-3 p-4 md:grid-cols-3">
+              <div className="rounded-2xl bg-white p-4 shadow-sm"><div className="text-2xl font-black">12</div><div className="text-xs font-bold text-slate-500">leads hoy</div></div>
+              <div className="rounded-2xl bg-white p-4 shadow-sm"><div className="text-2xl font-black">4</div><div className="text-xs font-bold text-slate-500">esperan asesor</div></div>
+              <div className="rounded-2xl bg-white p-4 shadow-sm"><div className="text-2xl font-black">78%</div><div className="text-xs font-bold text-slate-500">calificados</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="paquete" className="py-16">
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
             <div className="text-xs font-black uppercase tracking-[0.25em] text-blue-500">Lo que se puede vender</div>
@@ -221,7 +260,7 @@ export default function Home() {
           </div>
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             {offerCards.map(([title, text]) => (
-              <div key={title} className="rounded-[1.75rem] border border-blue-100 bg-[#f8fbff] p-6">
+              <div key={title} className="rounded-[1.75rem] border border-blue-100 bg-white p-6 shadow-sm">
                 <h3 className="text-xl font-black text-[#061b3a]">{title}</h3>
                 <p className="mt-3 text-sm leading-6 text-slate-600">{text}</p>
               </div>
@@ -235,7 +274,10 @@ export default function Home() {
           <div className="text-sm font-black uppercase tracking-[0.25em] text-sky-200">Demo editable</div>
           <h2 className="mx-auto mt-3 max-w-3xl text-4xl font-black tracking-tight md:text-5xl">Esta misma estructura se puede convertir en página real para cualquier negocio.</h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-blue-100">Primero mostramos cómo funciona. Si le gusta, después se adapta a su marca, servicios, cobertura, preguntas frecuentes y canales de Meta.</p>
-          <a href="#demo" className="mt-7 inline-flex rounded-2xl bg-white px-6 py-4 text-sm font-black text-[#0b63f6] shadow-xl shadow-blue-900/20">Revisar demo otra vez</a>
+          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+            <a href="#demo" className="inline-flex justify-center rounded-2xl bg-white px-6 py-4 text-sm font-black text-[#0b63f6] shadow-xl shadow-blue-900/20">Revisar demo otra vez</a>
+            <a href={ADMIN_DEMO_URL} target="_blank" rel="noreferrer" className="inline-flex justify-center rounded-2xl border border-white/30 px-6 py-4 text-sm font-black text-white hover:bg-white/10">Abrir backoffice</a>
+          </div>
         </div>
       </section>
 
