@@ -2,5 +2,86 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --aqua-blue: #0755b8;
+  --aqua-cyan: #12bfd1;
+  --deep-blue: #061f45;
+  --cream: #f7fbff;
+}
+
 html { scroll-behavior: smooth; }
-body { background: #f7fbff; }
+body {
+  background: var(--cream);
+  font-family: "Montserrat", "Avenir Next", "Nunito Sans", "Segoe UI", Arial, sans-serif;
+}
+
+.aqua-display {
+  font-family: "Montserrat", "Avenir Next", "Arial Black", Arial, sans-serif;
+  font-style: italic;
+  font-weight: 950;
+  letter-spacing: -0.075em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.aqua-heading {
+  font-family: "Montserrat", "Avenir Next", "Arial Black", Arial, sans-serif;
+  font-weight: 950;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.retail-button {
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  border-radius: 0.35rem;
+}
+
+@keyframes heroKenBurns {
+  0%, 100% { transform: scale(1.02) translate3d(0, 0, 0); }
+  50% { transform: scale(1.08) translate3d(-1.2%, 0.8%, 0); }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes waterDrift {
+  0%, 100% { transform: translateY(0) translateX(0) rotate(0deg); opacity: .55; }
+  50% { transform: translateY(-18px) translateX(10px) rotate(8deg); opacity: .95; }
+}
+
+@keyframes shineSweep {
+  0% { transform: translateX(-140%) skewX(-16deg); }
+  100% { transform: translateX(180%) skewX(-16deg); }
+}
+
+@keyframes softPulse {
+  0%, 100% { box-shadow: 0 20px 70px rgba(7, 85, 184, .20); }
+  50% { box-shadow: 0 28px 90px rgba(18, 191, 209, .34); }
+}
+
+.animate-hero-video { animation: heroKenBurns 18s ease-in-out infinite; }
+.reveal { animation: fadeUp .8s cubic-bezier(.2,.8,.2,1) both; }
+.reveal-delay-1 { animation-delay: .12s; }
+.reveal-delay-2 { animation-delay: .24s; }
+.reveal-delay-3 { animation-delay: .36s; }
+.water-drop { animation: waterDrift 6s ease-in-out infinite; }
+.shine-card { position: relative; overflow: hidden; }
+.shine-card::after {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% 0;
+  width: 36%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+  transform: translateX(-140%) skewX(-16deg);
+  animation: shineSweep 7s ease-in-out infinite;
+  pointer-events: none;
+}
+.pulse-premium { animation: softPulse 4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; }
+}
