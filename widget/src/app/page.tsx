@@ -1,6 +1,6 @@
 import { ChatWidget } from '@/components/ChatWidget';
 
-const ADMIN_DEMO_URL = 'https://collaboration-throwing-ice-modems.trycloudflare.com';
+const ADMIN_DEMO_URL = 'https://gmt-live-exists-amenities.trycloudflare.com';
 
 const flow = [
   ['01', 'Pregunta', 'El prospecto llega desde web, Instagram o Facebook.'],
