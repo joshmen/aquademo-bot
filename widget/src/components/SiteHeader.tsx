@@ -31,7 +31,7 @@ export function SiteHeader() {
       </div>
       <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
         <a href="#top" className="flex items-center gap-3" aria-label="Ir al inicio">
-          <div className="relative h-10 w-8 rounded-b-full rounded-t-[1.5rem] bg-gradient-to-b from-[#21c7e6] to-[#0755b8] shadow-md" />
+          <div className="relative h-10 w-8 rounded-b-full rounded-t-[1.5rem] bg-[#0755b8] shadow-md" />
           <div className="leading-none">
             <div className="aqua-heading text-2xl text-[#0755b8]">AquaDemo</div>
             <div className="mt-1 text-[10px] font-black uppercase tracking-[0.26em] text-slate-400">white-label</div>

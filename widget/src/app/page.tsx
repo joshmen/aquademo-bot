@@ -29,8 +29,7 @@ export default function Home() {
           playsInline
           aria-label="Video demo de página, agente y backoffice"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#06172c]/92 via-[#06172c]/64 to-[#06172c]/22" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(14,165,233,0.28),transparent_32%),linear-gradient(to_top,rgba(6,23,44,0.92),transparent_45%)]" />
+        <div className="absolute inset-0 bg-[#06172c]/72" />
         <div className="water-drop absolute left-[7%] top-[30%] h-10 w-7 rounded-b-full rounded-t-[2rem] bg-white/18 blur-[1px]" />
         <div className="water-drop absolute right-[12%] top-[22%] h-16 w-11 rounded-b-full rounded-t-[3rem] bg-cyan-200/18 blur-[1px] [animation-delay:1.4s]" />
         <div className="water-drop absolute bottom-[18%] right-[28%] h-8 w-6 rounded-b-full rounded-t-[2rem] bg-white/14 blur-[1px] [animation-delay:2.2s]" />
@@ -165,7 +164,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-7xl px-5 pb-20 lg:px-8">
-        <div className="rounded-[2.5rem] bg-gradient-to-br from-[#0b63f6] to-[#06172c] p-8 text-center text-white md:p-12">
+        <div className="rounded-[2.5rem] bg-[#0755b8] p-8 text-center text-white md:p-12">
           <h2 className="aqua-heading mx-auto max-w-3xl text-4xl md:text-5xl">Esto se puede vender como página + agente + panel.</h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-blue-100">Primero se muestra genérico. Si le gusta, se adapta a su marca, servicios, cobertura y canales reales.</p>
         </div>

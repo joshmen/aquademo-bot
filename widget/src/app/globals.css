@@ -75,7 +75,7 @@ body {
   position: absolute;
   inset: -40% auto -40% 0;
   width: 36%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+  background: rgba(255,255,255,.28);
   transform: translateX(-140%) skewX(-16deg);
   animation: shineSweep 7s ease-in-out infinite;
   pointer-events: none;

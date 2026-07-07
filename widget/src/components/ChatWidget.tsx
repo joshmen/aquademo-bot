@@ -10,9 +10,12 @@ import {
   type ReceiveSubscription,
 } from '@/lib/chatClient';
 
-const AQUA_BLUE = '#0755B8';
-const AQUA_CYAN = '#12BFD1';
-const DEEP_BLUE = '#061F45';
+const INK = '#111111';
+const BLUE = '#0755B8';
+const AQUA = '#12BFD1';
+const CREAM = '#FAF9F6';
+const OAT = '#DED8CF';
+const LOGO_SRC = '/demo-assets/chat-logo-nano.png';
 
 type Role = 'visitor' | 'bot' | 'agent' | 'system';
 interface Msg {
@@ -46,15 +49,10 @@ function makeLocalDemoReply(text: string): string | null {
 
 function RoleAvatar({ role }: { role: Role }) {
   if (role === 'visitor') return null;
-  const label = role === 'agent' ? 'A' : 'AI';
-  return (
-    <div
-      className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-black text-white shadow-md"
-      style={{ background: role === 'agent' ? AQUA_BLUE : `linear-gradient(135deg, ${AQUA_BLUE}, ${AQUA_CYAN})` }}
-    >
-      {label}
-    </div>
-  );
+  if (role === 'agent') {
+    return <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#0755B8] text-[10px] font-black text-white">A</div>;
+  }
+  return <img src={LOGO_SRC} alt="Asistente" className="mt-1 h-8 w-8 shrink-0 rounded-md border border-[#DED8CF] bg-white object-cover" />;
 }
 
 export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
@@ -83,7 +81,7 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
           {
             id: nextId(),
             role: 'bot',
-            text: 'Hola, soy el asistente de esta demo. Te puedo orientar, hacer preguntas rápidas y dejar tu solicitud lista para cotizar.',
+            text: 'Hola. Te ayudo a resolver dudas rápidas, entender qué necesitas y dejar tu solicitud lista para cotizar.',
           },
         ]);
       })
@@ -135,7 +133,7 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
       window.setTimeout(() => {
         setMsgs((m) => m.map((x) => (x.id === botId ? { ...x, text: localReply } : x)));
         setSending(false);
-      }, 420);
+      }, 360);
       return;
     }
 
@@ -169,52 +167,53 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="group fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-full bg-[#0755b8] px-4 py-3 text-white shadow-2xl shadow-blue-900/30 transition duration-300 hover:-translate-y-1 hover:bg-[#12bfd1]"
+        className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-md border border-[#111111] bg-[#111111] px-3 py-3 text-white shadow-[0_18px_44px_rgba(17,17,17,.22)] transition duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-[#111111]"
         aria-label={open ? 'Cerrar chat' : 'Abrir chat'}
       >
-        <span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0755b8] shadow-inner">
-          <span className="text-xl font-black">{open ? '×' : '💧'}</span>
-          {!open && <span className="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full border-2 border-[#0755b8] bg-[#12bfd1]" />}
+        <span className="flex h-11 w-11 items-center justify-center rounded bg-white">
+          {open ? <span className="text-2xl font-light text-[#111111]">×</span> : <img src={LOGO_SRC} alt="" className="h-9 w-9 object-cover" />}
         </span>
-        <span className="hidden pr-2 text-left leading-tight sm:block">
-          <span className="block text-[11px] font-black uppercase tracking-[0.18em] text-blue-100">Demo chat</span>
-          <span className="block text-sm font-black">Cotiza aquí</span>
+        <span className="hidden pr-1 text-left leading-tight sm:block">
+          <span className="block text-[10px] font-bold uppercase tracking-[0.18em] opacity-70">Asistente</span>
+          <span className="block text-sm font-semibold">Cotizar ahora</span>
         </span>
       </button>
 
       {open && (
-        <div className="fixed bottom-24 right-5 z-50 flex h-[620px] w-[410px] max-w-[calc(100vw-2rem)] animate-[fadeUp_.28s_ease-out_both] flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl shadow-blue-950/25 ring-1 ring-blue-100">
-          <div className="relative overflow-hidden bg-[#061f45] px-5 pb-5 pt-4 text-white">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(18,191,209,.55),transparent_28%),linear-gradient(135deg,rgba(7,85,184,.9),rgba(6,31,69,1))]" />
-            <div className="relative flex items-start justify-between gap-4">
-              <div>
-                <div className="text-[10px] font-black uppercase tracking-[0.22em] text-cyan-100">Asistente de cotización</div>
-                <div className="mt-1 text-xl font-black tracking-tight">AquaDemo</div>
-                <div className="mt-2 flex items-center gap-2 text-xs font-bold text-blue-100">
-                  <span className="h-2 w-2 rounded-full bg-[#12bfd1] shadow-[0_0_14px_rgba(18,191,209,.9)]" />
-                  {agentJoined ? 'Asesor conectado' : 'Atención automática activa'}
+        <div className="fixed bottom-24 right-5 z-50 flex h-[610px] w-[404px] max-w-[calc(100vw-2rem)] animate-[fadeUp_.22s_ease-out_both] flex-col overflow-hidden rounded-lg border border-[#DED8CF] bg-[#FAF9F6] shadow-[0_24px_70px_rgba(17,17,17,.20)]">
+          <div className="border-b border-[#DED8CF] bg-white px-4 py-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <img src={LOGO_SRC} alt="AquaDemo" className="h-11 w-11 rounded-md border border-[#DED8CF] bg-white object-cover" />
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#7B7B78]">Asistente de cotización</div>
+                  <div className="mt-0.5 text-xl font-semibold tracking-[-0.04em] text-[#111111]">AquaDemo</div>
+                  <div className="mt-1 flex items-center gap-2 text-xs font-medium text-[#626260]">
+                    <span className="h-2 w-2 rounded-full bg-[#12BFD1]" />
+                    {agentJoined ? 'Asesor conectado' : 'Respuesta automática activa'}
+                  </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/12 text-xl font-light text-white hover:bg-white/20"
+                className="flex h-9 w-9 items-center justify-center rounded border border-[#DED8CF] bg-[#FAF9F6] text-xl font-light text-[#111111] hover:bg-white"
                 aria-label="Cerrar chat"
               >
                 ×
               </button>
             </div>
-            <div className="relative mt-4 grid grid-cols-3 gap-2 text-center text-[11px] font-black text-white/90">
-              <div className="rounded-2xl bg-white/12 p-2 backdrop-blur">Precio</div>
-              <div className="rounded-2xl bg-white/12 p-2 backdrop-blur">Zona</div>
-              <div className="rounded-2xl bg-white/12 p-2 backdrop-blur">Agenda</div>
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center text-[11px] font-semibold text-[#111111]">
+              <div className="rounded border border-[#DED8CF] bg-[#FAF9F6] p-2">Precio</div>
+              <div className="rounded border border-[#DED8CF] bg-[#FAF9F6] p-2">Zona</div>
+              <div className="rounded border border-[#DED8CF] bg-[#FAF9F6] p-2">Agenda</div>
             </div>
           </div>
 
-          <div ref={bodyRef} className="flex-1 space-y-4 overflow-y-auto bg-[#f3f8fc] p-4">
+          <div ref={bodyRef} className="flex-1 space-y-4 overflow-y-auto bg-[#FAF9F6] p-4">
             {msgs.map((m) =>
               m.role === 'system' ? (
-                <div key={m.id} className="mx-auto w-fit max-w-[88%] rounded-full bg-white px-3 py-1.5 text-center text-[11px] font-bold text-slate-400 shadow-sm">
+                <div key={m.id} className="mx-auto w-fit max-w-[88%] rounded border border-[#DED8CF] bg-white px-3 py-1.5 text-center text-[11px] font-medium text-[#7B7B78]">
                   {m.text}
                 </div>
               ) : (
@@ -222,20 +221,20 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
                   <RoleAvatar role={m.role} />
                   <div
                     className={[
-                      'max-w-[82%] whitespace-pre-wrap px-4 py-3 text-sm leading-6 shadow-sm',
+                      'max-w-[82%] whitespace-pre-wrap rounded-lg border px-4 py-3 text-sm leading-6',
                       m.role === 'visitor'
-                        ? 'rounded-[1.35rem] rounded-br-md bg-[#0755b8] text-white shadow-blue-200'
+                        ? 'border-[#111111] bg-[#111111] text-white'
                         : m.role === 'agent'
-                          ? 'rounded-[1.35rem] rounded-bl-md bg-[#0176D3] text-white'
-                          : 'rounded-[1.35rem] rounded-bl-md border border-blue-100 bg-white text-[#0B1430]',
+                          ? 'border-[#0755B8] bg-[#0755B8] text-white'
+                          : 'border-[#DED8CF] bg-white text-[#111111]',
                     ].join(' ')}
                   >
-                    {m.role === 'agent' && <div className="mb-1 text-[10px] font-black uppercase tracking-[0.14em] opacity-80">Asesor</div>}
+                    {m.role === 'agent' && <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] opacity-80">Asesor</div>}
                     {m.text || (m.role === 'bot' && sending ? (
                       <span className="inline-flex items-center gap-1">
-                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" />
-                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:.12s]" />
-                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:.24s]" />
+                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7B7B78]" />
+                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7B7B78] [animation-delay:.12s]" />
+                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7B7B78] [animation-delay:.24s]" />
                       </span>
                     ) : '')}
                   </div>
@@ -244,7 +243,7 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
             )}
           </div>
 
-          <div className="border-t border-blue-100 bg-white p-3">
+          <div className="border-t border-[#DED8CF] bg-white p-3">
             {!agentJoined && msgs.length <= 1 && (
               <div className="mb-3 flex flex-wrap gap-2">
                 {suggestedPrompts.map((prompt) => (
@@ -253,7 +252,7 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
                     type="button"
                     onClick={() => void sendText(prompt)}
                     disabled={!publicId || sending}
-                    className="rounded-full border border-blue-100 bg-[#f7fbff] px-3 py-1.5 text-[11px] font-bold text-[#0755b8] hover:border-[#12bfd1] hover:bg-cyan-50 disabled:opacity-50"
+                    className="rounded border border-[#DED8CF] bg-[#FAF9F6] px-3 py-2 text-[11px] font-semibold text-[#111111] transition hover:border-[#111111] hover:bg-white disabled:opacity-50"
                   >
                     {prompt}
                   </button>
@@ -264,12 +263,12 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
               <button
                 type="button"
                 onClick={askHuman}
-                className="mb-3 w-full rounded-xl border border-[#0755b8]/15 bg-[#0755b8]/5 py-2 text-xs font-black uppercase tracking-[0.14em] text-[#0755b8] hover:bg-[#0755b8]/10"
+                className="mb-3 w-full rounded border border-[#111111] bg-white py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#111111] transition hover:bg-[#111111] hover:text-white"
               >
                 Hablar con una persona
               </button>
             )}
-            <div className="flex items-end gap-2 rounded-2xl border border-blue-100 bg-[#f7fbff] p-2 focus-within:border-[#12bfd1]">
+            <div className="flex items-end gap-2 rounded border border-[#DED8CF] bg-[#FAF9F6] p-2 focus-within:border-[#111111]">
               <textarea
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
@@ -281,13 +280,13 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
                 }}
                 rows={1}
                 placeholder="Escribe tu mensaje..."
-                className="max-h-24 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                className="max-h-24 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-[#111111] outline-none placeholder:text-[#7B7B78]"
               />
               <button
                 type="button"
                 onClick={() => void send()}
                 disabled={!draft.trim() || sending}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0755b8] text-lg font-black text-white shadow-md transition hover:bg-[#12bfd1] disabled:opacity-40"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-[#111111] text-lg font-semibold text-white transition hover:bg-[#0755B8] disabled:opacity-40"
                 aria-label="Enviar mensaje"
               >
                 →
