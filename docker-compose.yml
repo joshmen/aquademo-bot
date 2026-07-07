@@ -56,7 +56,25 @@ services:
     environment:
       NEXT_PUBLIC_CHATBOT_URL: "${NEXT_PUBLIC_CHATBOT_URL:-http://localhost:1054}"
     ports:
-      - "127.0.0.1:3020:3000"
+      - "127.0.0.1:3020:1084"
+    depends_on:
+      - api
+
+  admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    container_name: chatbot_suite_admin
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_CHATBOT_URL: "${NEXT_PUBLIC_CHATBOT_URL:-http://localhost:1054}"
+      JWT_SECRET: "${JWT_SECRET:-DevelopmentSecretKeyThatIsAtLeast256BitsLong_1234567890123456789012345678901234567890}"
+      JWT_ISSUER: "${JWT_ISSUER:-ChatbotSuite}"
+      JWT_AUDIENCE: "${JWT_AUDIENCE:-ChatbotSuiteUsers}"
+      ADMIN_USER: "${ADMIN_USER:-admin@example.com}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-admin123}"
+    ports:
+      - "127.0.0.1:3021:3021"
     depends_on:
       - api
 
