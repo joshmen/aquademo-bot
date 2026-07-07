@@ -38,48 +38,52 @@ export default function Home() {
         </div>
       </nav>
 
-      <section className="relative overflow-hidden pt-24">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(14,165,233,0.20),transparent_34%),radial-gradient(circle_at_90%_20%,rgba(11,99,246,0.14),transparent_30%)]" />
-        <div className="relative mx-auto grid max-w-7xl gap-10 px-5 py-14 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-24">
-          <div className="flex flex-col justify-center">
-            <div className="mb-5 w-fit rounded-full border border-blue-100 bg-white px-4 py-2 text-xs font-black uppercase tracking-[0.18em] text-[#0b63f6] shadow-sm">
+      <section className="relative min-h-screen overflow-hidden bg-[#06172c] pt-24 text-white">
+        <video
+          className="absolute inset-0 h-full w-full object-cover"
+          src="/demo-assets/video/water-lead-agent-demo.mp4"
+          poster="/demo-assets/nano-banana/premium-hero.png"
+          autoPlay
+          muted
+          loop
+          playsInline
+          aria-label="Video demo de página, agente y backoffice"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#06172c]/92 via-[#06172c]/64 to-[#06172c]/22" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(14,165,233,0.28),transparent_32%),linear-gradient(to_top,rgba(6,23,44,0.92),transparent_45%)]" />
+
+        <div className="relative mx-auto flex min-h-[calc(100vh-6rem)] max-w-7xl items-center px-5 py-16 lg:px-8">
+          <div className="max-w-3xl">
+            <div className="mb-6 w-fit rounded-full border border-white/20 bg-white/12 px-4 py-2 text-xs font-black uppercase tracking-[0.2em] text-sky-100 shadow-sm backdrop-blur-xl">
               Página + agente + operación
             </div>
-            <h1 className="max-w-3xl text-5xl font-black tracking-[-0.06em] text-[#06172c] md:text-7xl">
+            <h1 className="text-5xl font-black tracking-[-0.065em] text-white drop-shadow-2xl md:text-7xl lg:text-8xl">
               Convierte mensajes en cotizaciones listas.
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">
+            <p className="mt-7 max-w-2xl text-lg leading-8 text-blue-50/90 md:text-xl">
               Una demo visual para explicar cómo funciona: el cliente pregunta, el agente califica y el negocio recibe el lead ordenado.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <a href="#flujo" className="rounded-2xl bg-[#0b63f6] px-6 py-4 text-center text-sm font-black text-white shadow-xl shadow-blue-200 hover:bg-[#0754d4]">
-                Ver cómo funciona
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+              <a href="#video" className="rounded-2xl bg-white px-7 py-4 text-center text-sm font-black text-[#071b34] shadow-2xl shadow-blue-950/30 hover:bg-sky-50">
+                Ver video completo
               </a>
-              <a href={ADMIN_DEMO_URL} target="_blank" rel="noreferrer" className="rounded-2xl border border-blue-100 bg-white px-6 py-4 text-center text-sm font-black text-[#071b34] shadow-sm hover:bg-blue-50">
+              <a href={ADMIN_DEMO_URL} target="_blank" rel="noreferrer" className="rounded-2xl border border-white/25 bg-white/12 px-7 py-4 text-center text-sm font-black text-white shadow-sm backdrop-blur-xl hover:bg-white/20">
                 Abrir backoffice
               </a>
             </div>
-            <div className="mt-10 grid max-w-xl grid-cols-3 gap-3">
+            <div className="mt-12 grid max-w-xl grid-cols-3 gap-3">
               {proof.map(([value, label]) => (
-                <div key={value} className="rounded-3xl border border-blue-100 bg-white/80 p-4 shadow-sm backdrop-blur">
-                  <div className="text-xl font-black text-[#06172c]">{value}</div>
-                  <div className="mt-1 text-xs font-bold text-slate-500">{label}</div>
+                <div key={value} className="rounded-3xl border border-white/15 bg-white/12 p-4 shadow-sm backdrop-blur-xl">
+                  <div className="text-2xl font-black text-white">{value}</div>
+                  <div className="mt-1 text-xs font-bold text-blue-50/80">{label}</div>
                 </div>
               ))}
             </div>
           </div>
+        </div>
 
-          <div className="relative">
-            <div className="absolute -inset-4 rounded-[3rem] bg-gradient-to-br from-sky-200 via-blue-100 to-white blur-2xl" />
-            <div className="relative overflow-hidden rounded-[2.5rem] bg-white p-3 shadow-2xl shadow-blue-200/70 ring-1 ring-blue-100">
-              <img src="/demo-assets/nano-banana/premium-hero.png" alt="Servicio premium de agua" className="h-[430px] w-full rounded-[2rem] object-cover" />
-              <div className="absolute bottom-8 left-8 right-8 rounded-[1.75rem] bg-white/88 p-5 shadow-xl backdrop-blur-xl">
-                <div className="text-xs font-black uppercase tracking-[0.2em] text-[#0b63f6]">Lead nuevo</div>
-                <div className="mt-2 text-2xl font-black text-[#06172c]">Casa · quiere cotización</div>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-blue-100"><div className="h-full w-[78%] rounded-full bg-[#0b63f6]" /></div>
-              </div>
-            </div>
-          </div>
+        <div className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-[0.18em] text-blue-50 backdrop-blur-xl md:block">
+          Scroll para ver flujo + backoffice
         </div>
       </section>
 
