@@ -66,7 +66,6 @@ export default function Home() {
           <div className="hidden items-center gap-7 text-sm font-bold text-slate-600 md:flex">
             <a href="#problema" className="hover:text-blue-700">Problema</a>
             <a href="#como-funciona" className="hover:text-blue-700">Cómo funciona</a>
-            <a href="#video" className="hover:text-blue-700">Video</a>
             <a href="#demo" className="hover:text-blue-700">Demo</a>
             <a href="#backoffice" className="hover:text-blue-700">Backoffice</a>
             <a href="#paquete" className="hover:text-blue-700">Paquete</a>
@@ -103,9 +102,6 @@ export default function Home() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <a href="#demo" className="rounded-2xl bg-[#0b63f6] px-6 py-4 text-center text-sm font-black text-white shadow-xl shadow-blue-200 hover:bg-[#064fc5]">
                 Ver flujo de lead →
-              </a>
-              <a href="#video" className="rounded-2xl border border-sky-200 bg-sky-50 px-6 py-4 text-center text-sm font-black text-[#083b82] shadow-sm hover:bg-sky-100">
-                Ver video
               </a>
               <a href="#backoffice" className="rounded-2xl border border-blue-100 bg-white px-6 py-4 text-center text-sm font-black text-[#083b82] shadow-sm hover:bg-blue-50">
                 Ver backoffice
@@ -150,25 +146,6 @@ export default function Home() {
             </div>
           </article>
         ))}
-      </section>
-
-      <section id="video" className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
-        <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
-          <div>
-            <div className="text-xs font-black uppercase tracking-[0.25em] text-blue-500">Video demo</div>
-            <h2 className="mt-3 text-4xl font-black tracking-tight text-[#061b3a] md:text-5xl">En 15 segundos se entiende todo el sistema.</h2>
-            <p className="mt-4 text-lg leading-8 text-slate-600">Este clip animado muestra el antes/después: página que vende, agente que califica y backoffice que organiza el cierre.</p>
-            <div className="mt-7 grid gap-3 sm:grid-cols-3">
-              {['Impacto visual', 'Explicación rápida', 'Demo vendible'].map((x) => (
-                <div key={x} className="drop-in rounded-2xl bg-white px-4 py-3 text-sm font-black text-[#083b82] shadow-sm ring-1 ring-blue-100">✓ {x}</div>
-              ))}
-            </div>
-          </div>
-          <div className="relative overflow-hidden rounded-[2.5rem] bg-[#082452] p-3 shadow-2xl shadow-blue-200">
-            <div className="absolute left-6 top-6 z-10 rounded-full bg-white/90 px-4 py-2 text-xs font-black text-blue-700 shadow-lg">Video automático</div>
-            <img src="/demo-assets/lead-agent-demo-video.webp" alt="Video animado de la demo página, agente y backoffice" className="h-auto w-full rounded-[2rem]" />
-          </div>
-        </div>
       </section>
 
       <section id="problema" className="mx-auto max-w-7xl px-5 py-16 lg:px-8">

@@ -1,0 +1,35 @@
+{
+  "delay_seconds": 1.0,
+  "assets": [
+    {
+      "id": "premium-hero",
+      "title": "Hero premium para landing",
+      "filename": "premium-hero.png",
+      "prompt": "Create a premium commercial hero image for a white-label website selling a water purification and installation service. Show a modern Mexican kitchen with a beautiful faucet pouring crystal-clear water into a glass, warm natural daylight, high-end product photography, blue/white fresh palette, clean surfaces, subtle depth of field. No logos, no brand names, no text, no watermark. Aspect ratio 16:9, suitable for a landing page hero."
+    },
+    {
+      "id": "advisor-chat-mockup",
+      "title": "Mockup agente conversacional",
+      "filename": "advisor-chat-mockup.png",
+      "prompt": "Create a polished 3D/realistic marketing mockup for a white-label lead capture agent. A smartphone shows an elegant chat conversation UI with abstract unreadable bubbles, next to a clean business dashboard card showing a new qualified lead. Fresh blue and white palette, premium SaaS style, realistic desk, soft shadows. No readable text, no logos, no brand names. Aspect ratio 16:9."
+    },
+    {
+      "id": "backoffice-live",
+      "title": "Backoffice vivo",
+      "filename": "backoffice-live.png",
+      "prompt": "Create a high-end SaaS dashboard hero image for a backoffice that manages incoming leads and conversations. Light fintech UI on a laptop screen, sidebar, inbox list, lead summary card, channel badges for web/social, clean blue accents, premium realistic workspace. No readable text, no logos, no brand names. Aspect ratio 16:9."
+    },
+    {
+      "id": "installation-service",
+      "title": "Servicio de instalación",
+      "filename": "installation-service.png",
+      "prompt": "Create premium realistic photography of a friendly technician installing an under-sink water purifier in a modern kitchen. Clean uniform without logo, tools neatly arranged, bright natural light, trustworthy professional service feeling, fresh blue/white palette. No text, no logos, no brand names. Aspect ratio 16:9."
+    },
+    {
+      "id": "comparison-scene",
+      "title": "Antes/después garrafones vs servicio",
+      "filename": "comparison-scene.png",
+      "prompt": "Create a premium split-scene marketing image: left side subtly shows cluttered heavy water jugs and inconvenience, right side shows a clean modern kitchen with a glass of purified water and relaxed family mood. Elegant, aspirational, not exaggerated, blue/white palette, high-end landing page photography. No text, no logos, no brand names. Aspect ratio 16:9."
+    }
+  ]
+}
