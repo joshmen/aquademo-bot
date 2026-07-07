@@ -29,5 +29,7 @@ public enum MessageRole
 public enum ChatChannel
 {
     Web = 0,
-    Whatsapp = 1
+    Whatsapp = 1,
+    Facebook = 2,
+    Instagram = 3
 }

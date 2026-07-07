@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using HandySuites.Chatbot.Api.Data;
 using HandySuites.Chatbot.Api.Endpoints;
 using HandySuites.Chatbot.Api.Hubs;
+using HandySuites.Chatbot.Api.Integrations.Meta;
 using HandySuites.Chatbot.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -127,6 +128,13 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddSignalR();
 
+// ── Meta direct integrations (Facebook Messenger / Instagram DM) ──
+builder.Services.Configure<MetaOptions>(builder.Configuration.GetSection("Meta"));
+builder.Services.AddSingleton<MetaSignatureValidator>();
+builder.Services.AddSingleton<MetaMessageNormalizer>();
+builder.Services.AddHttpClient<MetaGraphClient>();
+builder.Services.AddScoped<MetaInboundService>();
+
 // ── Servicios del chatbot (RAG + KB + canal SSE del visitante + bandeja del agente) ──
 builder.Services.AddSingleton<ConversationStreamRegistry>();
 builder.Services.AddHttpClient(); // cliente por defecto (reCAPTCHA verify)
@@ -191,6 +199,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapChatbotEndpoints();
+app.MapMetaIntegrationEndpoints();
 app.MapHub<InboxHub>("/hubs/inbox").RequireCors("ChatbotAgent");
 
 app.Run();

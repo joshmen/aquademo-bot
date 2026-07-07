@@ -3,7 +3,7 @@ namespace HandySuites.Chatbot.Api.Dtos;
 // ── Bandeja (lista + counts + KPIs) ──
 public record InboxItem(
     int Id, Guid PublicId, string Status, string Mode, bool Taken,
-    string? VisitorName, string? OriginPage, string? Device, string? Location,
+    string Channel, string? VisitorName, string? OriginPage, string? Device, string? Location,
     int UnreadForAgent, string? LastMessage, DateTime? LastVisitorAt, DateTime CreadoEn, bool HasLead);
 
 public record InboxCounts(int Waiting, int Active, int Closed, int All);
@@ -22,7 +22,7 @@ public record InboxLead(
 
 public record ThreadResponse(
     int Id, Guid PublicId, string Status, string Mode, bool Taken, string? AssignedAgentId,
-    string? VisitorName, string? VisitorEmail, string? OriginPage, string? Device, string? Location,
+    string Channel, string? VisitorName, string? VisitorEmail, string? OriginPage, string? Device, string? Location,
     DateTime CreadoEn, List<ThreadMessage> Messages, InboxLead? Lead);
 
 public record AgentSendRequest(string Message);

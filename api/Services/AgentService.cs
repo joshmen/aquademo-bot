@@ -62,7 +62,7 @@ public class AgentService
             .Take(ListLimit)
             .Select(c => new
             {
-                c.Id, c.PublicId, c.Status, c.Mode, c.Taken, c.VisitorName,
+                c.Id, c.PublicId, c.Status, c.Mode, c.Taken, c.Channel, c.VisitorName,
                 c.OriginPage, c.Device, c.Location, c.UnreadForAgent, c.LastVisitorAt, c.CreadoEn,
                 Last = c.Messages.OrderByDescending(m => m.Id).Select(m => m.Content).FirstOrDefault(),
                 HasLead = _db.Leads.Any(l => l.ConversationId == c.Id)
@@ -70,7 +70,7 @@ public class AgentService
             .ToListAsync(ct);
 
         var items = rows.Select(c => new InboxItem(
-            c.Id, c.PublicId, StatusStr(c.Status), ModeStr(c.Mode), c.Taken, c.VisitorName,
+            c.Id, c.PublicId, StatusStr(c.Status), ModeStr(c.Mode), c.Taken, ChannelStr(c.Channel), c.VisitorName,
             c.OriginPage, c.Device, c.Location, c.UnreadForAgent, c.Last, c.LastVisitorAt, c.CreadoEn, c.HasLead)).ToList();
 
         return new InboxListResponse(items, counts, kpis);
@@ -87,7 +87,7 @@ public class AgentService
 
         return new ThreadResponse(
             c.Id, c.PublicId, StatusStr(c.Status), ModeStr(c.Mode), c.Taken, c.AssignedAgentId,
-            c.VisitorName, c.VisitorEmail, c.OriginPage, c.Device, c.Location, c.CreadoEn,
+            ChannelStr(c.Channel), c.VisitorName, c.VisitorEmail, c.OriginPage, c.Device, c.Location, c.CreadoEn,
             c.Messages.Select(m => new ThreadMessage(m.Id, RoleStr(m.Role), m.Content, m.CreadoEn, m.Confidence, m.AgentId)).ToList(),
             lead is null ? null : new InboxLead(lead.Name, lead.Email, lead.Phone, lead.Company, lead.CompanySize, lead.Intent, lead.Reason, lead.Consent));
     }
@@ -195,5 +195,14 @@ public class AgentService
         MessageRole.Agent => "agent",
         MessageRole.System => "system",
         _ => "system"
+    };
+
+    internal static string ChannelStr(ChatChannel c) => c switch
+    {
+        ChatChannel.Web => "web",
+        ChatChannel.Whatsapp => "whatsapp",
+        ChatChannel.Facebook => "facebook",
+        ChatChannel.Instagram => "instagram",
+        _ => "web"
     };
 }

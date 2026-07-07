@@ -6,11 +6,13 @@ import * as signalR from '@microsoft/signalr';
 type InboxStatus = 'waiting' | 'bot' | 'active' | 'closed';
 type InboxRole = 'visitor' | 'bot' | 'agent' | 'system';
 type InboxTab = 'waiting' | 'active' | 'all' | 'closed';
+type InboxChannel = 'web' | 'whatsapp' | 'facebook' | 'instagram';
 
 type InboxItem = {
   id: number;
   publicId: string;
   status: InboxStatus;
+  channel: InboxChannel;
   visitorName: string | null;
   originPage: string | null;
   unreadForAgent: number;
@@ -31,6 +33,7 @@ type ThreadResponse = {
   id: number;
   publicId: string;
   status: InboxStatus;
+  channel: InboxChannel;
   taken: boolean;
   assignedAgentId: string | null;
   visitorName: string | null;
@@ -57,6 +60,13 @@ function relative(value: string | null) {
   if (min < 60) return `hace ${min} min`;
   const hours = Math.floor(min / 60);
   return hours < 24 ? `hace ${hours} h` : d.toLocaleDateString('es-MX');
+}
+
+function channelLabel(channel?: InboxChannel | null) {
+  return channel === 'instagram' ? 'Instagram'
+    : channel === 'facebook' ? 'Facebook'
+    : channel === 'whatsapp' ? 'WhatsApp'
+    : 'Web';
 }
 
 async function api<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
@@ -210,13 +220,14 @@ export default function AdminPage() {
             <nav className="tabs">{TABS.map((t) => <button key={t.key} className={`tab ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>{t.label}<span className="count">{list?.counts?.[t.key] ?? 0}</span></button>)}</nav>
             <div className="list">{list?.items.map((item) => <button key={item.id} className={`item ${item.id === selectedId ? 'active' : ''}`} onClick={() => setSelectedId(item.id)}>
               <div className="itemTitle"><strong>{item.visitorName || `Conversación #${item.id}`}</strong><span className={`pill ${item.status}`}>{item.status}</span></div>
+              <div className="channelRow"><span className={`channelBadge ${item.channel}`}>{channelLabel(item.channel)}</span>{item.hasLead && <span className="leadBadge">Lead</span>}</div>
               <p className="lastMessage">{item.lastMessage || 'Sin mensajes todavía'}</p>
               <div className="row meta"><span className="truncate">{item.originPage || item.publicId}</span><span>{relative(item.lastVisitorAt || item.creadoEn)}</span></div>
             </button>)}{list && list.items.length === 0 && <div className="empty">Sin conversaciones en esta pestaña.</div>}</div>
           </aside>
 
           <section className="panel thread">{selectedId ? <>
-            <div className="threadHead"><div><h2>{selectedItem?.visitorName || `Conversación #${selectedId}`}</h2><p className="muted">{thread?.visitorEmail || selectedItem?.originPage || thread?.publicId}</p></div><div className="threadActions"><button className="btn" disabled={busy || thread?.taken} onClick={take}>Tomar</button><button className="btn danger" disabled={busy || thread?.status === 'closed'} onClick={close}>Cerrar</button></div></div>
+            <div className="threadHead"><div><h2>{selectedItem?.visitorName || `Conversación #${selectedId}`}</h2><p className="muted"><span className={`channelBadge ${thread?.channel || selectedItem?.channel || 'web'}`}>{channelLabel(thread?.channel || selectedItem?.channel)}</span> {thread?.visitorEmail || selectedItem?.originPage || thread?.publicId}</p></div><div className="threadActions"><button className="btn" disabled={busy || thread?.taken} onClick={take}>Tomar</button><button className="btn danger" disabled={busy || thread?.status === 'closed'} onClick={close}>Cerrar</button></div></div>
             <div className="messages">{thread?.lead && <div className="msg system"><strong>Lead</strong><br />{thread.lead.name || 'Sin nombre'} · {thread.lead.email || 'sin email'} · {thread.lead.phone || 'sin teléfono'}<br />{thread.lead.reason}</div>}{thread?.messages.map((m) => <div key={m.id} className={`msg ${m.role}`}><div className="muted">{m.role} · {relative(m.creadoEn)}</div>{m.content}</div>)}{!thread && <div className="empty">Cargando hilo…</div>}</div>
             <div className="composer"><textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Responder como agente…" onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void send(); }} /><button className="btn primary" disabled={busy || !message.trim()} onClick={send}>Enviar</button></div>
           </> : <div className="empty">Selecciona una conversación para ver el hilo.</div>}</section>
