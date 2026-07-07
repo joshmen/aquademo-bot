@@ -28,6 +28,7 @@ export default function Home() {
           </div>
           <div className="hidden gap-8 text-sm font-bold text-slate-600 md:flex">
             <a href="#flujo" className="hover:text-[#0b63f6]">Flujo</a>
+            <a href="#video" className="hover:text-[#0b63f6]">Video</a>
             <a href="#backoffice" className="hover:text-[#0b63f6]">Backoffice</a>
             <a href="#demo" className="hover:text-[#0b63f6]">Demo</a>
           </div>
@@ -71,12 +72,39 @@ export default function Home() {
           <div className="relative">
             <div className="absolute -inset-4 rounded-[3rem] bg-gradient-to-br from-sky-200 via-blue-100 to-white blur-2xl" />
             <div className="relative overflow-hidden rounded-[2.5rem] bg-white p-3 shadow-2xl shadow-blue-200/70 ring-1 ring-blue-100">
-              <img src="/demo-assets/premium-hero-clean.png" alt="Servicio premium de agua" className="h-[430px] w-full rounded-[2rem] object-cover" />
+              <img src="/demo-assets/nano-banana/premium-hero.png" alt="Servicio premium de agua" className="h-[430px] w-full rounded-[2rem] object-cover" />
               <div className="absolute bottom-8 left-8 right-8 rounded-[1.75rem] bg-white/88 p-5 shadow-xl backdrop-blur-xl">
                 <div className="text-xs font-black uppercase tracking-[0.2em] text-[#0b63f6]">Lead nuevo</div>
                 <div className="mt-2 text-2xl font-black text-[#06172c]">Casa · quiere cotización</div>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-blue-100"><div className="h-full w-[78%] rounded-full bg-[#0b63f6]" /></div>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="video" className="mx-auto max-w-7xl px-5 py-10 lg:px-8">
+        <div className="grid gap-8 rounded-[2.75rem] bg-white p-4 shadow-xl shadow-blue-100 ring-1 ring-blue-100 lg:grid-cols-[1.15fr_0.85fr] lg:p-6 lg:items-center">
+          <div className="overflow-hidden rounded-[2.25rem] bg-[#06172c]">
+            <video
+              className="h-[360px] w-full object-cover md:h-[500px]"
+              src="/demo-assets/video/water-lead-agent-demo.mp4"
+              poster="/demo-assets/nano-banana/premium-hero.png"
+              autoPlay
+              muted
+              loop
+              playsInline
+              controls
+            />
+          </div>
+          <div className="px-3 py-6 lg:px-6">
+            <div className="text-xs font-black uppercase tracking-[0.25em] text-[#0b63f6]">Video generado</div>
+            <h2 className="mt-3 text-4xl font-black tracking-tight md:text-5xl">Una demo que se entiende en segundos.</h2>
+            <p className="mt-5 text-lg leading-8 text-slate-600">
+              Este clip muestra la promesa completa: una página que vende, un agente que atiende y un panel donde el negocio da seguimiento.
+            </p>
+            <div className="mt-7 rounded-3xl bg-[#f7fbff] p-5 text-sm font-bold leading-7 text-slate-600 ring-1 ring-blue-100">
+              Generado con Gemini/Omni usando la misma línea visual de Nano Banana. Sin marca real, listo para adaptar por cliente.
             </div>
           </div>
         </div>
@@ -106,7 +134,7 @@ export default function Home() {
       <section id="backoffice" className="bg-white py-16">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:items-center">
           <div className="overflow-hidden rounded-[2.5rem] bg-[#071b34] p-3 shadow-2xl shadow-blue-100">
-            <img src="/demo-assets/premium-backoffice-clean.png" alt="Backoffice para leads" className="h-[420px] w-full rounded-[2rem] object-cover opacity-95" />
+            <img src="/demo-assets/nano-banana/advisor-chat-mockup.png" alt="Backoffice para leads" className="h-[420px] w-full rounded-[2rem] object-cover opacity-95" />
           </div>
           <div>
             <div className="text-xs font-black uppercase tracking-[0.25em] text-[#0b63f6]">Backoffice en vivo</div>
