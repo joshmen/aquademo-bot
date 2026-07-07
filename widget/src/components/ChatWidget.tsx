@@ -49,7 +49,7 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
         if (!alive) return;
         setPublicId(publicId);
         setMsgs([
-          { id: nextId(), role: 'bot', text: 'Hola 👋 Soy el asistente virtual. ¿En que te ayudo?' },
+          { id: nextId(), role: 'bot', text: 'Hola 👋 Soy el asistente virtual de esta demo. Puedo responder dudas, calificar tu solicitud y dejar tus datos para que un asesor te contacte.' },
         ]);
       })
       .catch(() => {
