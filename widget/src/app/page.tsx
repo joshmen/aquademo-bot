@@ -1,11 +1,24 @@
 import { ChatWidget } from '@/components/ChatWidget';
 
+const painPoints = [
+  ['Mensajes sin contestar', 'Los leads llegan por comentarios, DMs y WhatsApp, pero se pierden cuando nadie responde a tiempo.'],
+  ['Preguntas repetidas', 'Precio, cobertura, instalación, mantenimiento y garantías consumen tiempo todos los días.'],
+  ['Leads desordenados', 'El prospecto escribe en redes, pero la información queda incompleta para cotizar o agendar.'],
+  ['Seguimiento manual', 'Después de cotizar o instalar, casi nadie automatiza recordatorios y mantenimientos.'],
+];
+
+const steps = [
+  ['1', 'Atrae', 'Una página clara explica el servicio, genera confianza y abre conversación.'],
+  ['2', 'Califica', 'El agente pregunta tipo de necesidad, zona, intención y datos de contacto.'],
+  ['3', 'Entrega', 'El equipo recibe un lead resumido para cotizar, agendar o tomar el chat.'],
+];
+
 const demoMessages = [
-  { who: 'Prospecto', text: 'Hola, vi su publicación. ¿Me pasan precio?' },
-  { who: 'Agente', text: 'Claro 👋 ¿Lo buscas para casa, oficina o negocio?' },
-  { who: 'Prospecto', text: 'Para casa. Quiero dejar de comprar garrafones.' },
+  { who: 'Prospecto', text: 'Hola, vi su anuncio. ¿Cuánto cuesta instalar un sistema para casa?' },
+  { who: 'Agente', text: 'Claro 👋 Para orientarte mejor, ¿lo buscas para casa, oficina o negocio?' },
+  { who: 'Prospecto', text: 'Para casa. Queremos dejar de comprar garrafones.' },
   { who: 'Agente', text: 'Perfecto. ¿En qué ciudad o colonia estás para validar cobertura?' },
-  { who: 'Prospecto', text: 'Cajeme, zona centro.' },
+  { who: 'Prospecto', text: 'Zona centro.' },
   { who: 'Agente', text: 'Listo. Te puedo dejar una solicitud de cotización/instalación. ¿Me compartes nombre y teléfono?' },
 ];
 
@@ -13,94 +26,216 @@ const leadFields = [
   ['Origen', 'Instagram / Facebook'],
   ['Interés', 'Cotización e instalación'],
   ['Tipo', 'Casa'],
-  ['Necesidad', 'Agua para tomar / dejar garrafones'],
+  ['Necesidad', 'Dejar garrafones / agua para tomar'],
   ['Zona', 'Ciudad + colonia'],
   ['Estado', 'Lead caliente'],
 ];
 
+const offerCards = [
+  ['Página demo', 'Landing bonita para explicar el servicio, beneficios, ahorro, FAQs y botón de conversación.'],
+  ['Agente de leads', 'Bot conectado al chat para responder, calificar y capturar prospectos desde redes o web.'],
+  ['Panel operativo', 'Inbox para revisar conversaciones, tomar handoff humano y dar seguimiento.'],
+];
+
 export default function Home() {
   return (
-    <main className="min-h-screen bg-[#f6f7fb] text-slate-950">
-      <section className="mx-auto grid min-h-screen max-w-7xl grid-cols-1 gap-8 px-5 py-8 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
-        <div className="flex flex-col justify-center">
-          <div className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-violet-100 bg-white px-3 py-1 text-sm font-semibold text-violet-700 shadow-sm">
-            Demo white-label · Facebook / Instagram / Web
-          </div>
+    <main className="min-h-screen bg-[#f4f8ff] text-[#082452]">
+      <div className="bg-[#083b82] px-4 py-2 text-center text-sm font-semibold text-white">
+        Demo white-label · Página + agente de leads para negocios de instalación/cotización
+      </div>
 
-          <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-slate-950 md:text-6xl">
-            Así funciona un agente que convierte mensajes en prospectos listos.
-          </h1>
-
-          <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">
-            Esta demo no representa a una empresa específica. Muestra el flujo general: una persona pregunta por redes,
-            el agente responde, califica la necesidad, captura datos y deja el lead en una bandeja para seguimiento humano.
-          </p>
-
-          <div className="mt-7 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="text-sm font-bold text-violet-700">1. Entra el mensaje</div>
-              <p className="mt-2 text-sm text-slate-600">Desde comentario, DM, anuncio o widget web.</p>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="text-sm font-bold text-violet-700">2. Se califica</div>
-              <p className="mt-2 text-sm text-slate-600">El agente pregunta zona, necesidad, intención y datos.</p>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="text-sm font-bold text-violet-700">3. Llega al equipo</div>
-              <p className="mt-2 text-sm text-slate-600">El dueño recibe un resumen claro para cotizar o agendar.</p>
+      <nav className="sticky top-0 z-30 border-b border-blue-100/80 bg-white/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-sky-400 to-blue-700 text-lg font-black text-white shadow-lg shadow-blue-200">AD</div>
+            <div>
+              <div className="text-sm font-black tracking-tight">AquaDemo</div>
+              <div className="text-xs font-semibold text-slate-400">marca editable</div>
             </div>
           </div>
+          <div className="hidden items-center gap-7 text-sm font-bold text-slate-600 md:flex">
+            <a href="#problema" className="hover:text-blue-700">Problema</a>
+            <a href="#como-funciona" className="hover:text-blue-700">Cómo funciona</a>
+            <a href="#demo" className="hover:text-blue-700">Demo</a>
+            <a href="#paquete" className="hover:text-blue-700">Paquete</a>
+          </div>
+          <a href="#demo" className="rounded-full bg-[#0b63f6] px-5 py-2.5 text-sm font-black text-white shadow-lg shadow-blue-200 hover:bg-[#064fc5]">
+            Ver demo
+          </a>
+        </div>
+      </nav>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <a href="#demo" className="rounded-xl bg-violet-600 px-5 py-3 text-center text-sm font-bold text-white shadow-sm hover:bg-violet-700">
-              Ver flujo de ejemplo
-            </a>
-            <span className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-center text-sm font-semibold text-slate-700">
-              Abre el chat abajo a la derecha
-            </span>
+      <section className="relative overflow-hidden">
+        <div className="absolute left-1/2 top-[-220px] h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-sky-200/70 blur-3xl" />
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-5 py-16 lg:grid-cols-[1fr_0.9fr] lg:px-8 lg:py-24">
+          <div className="relative z-10 flex flex-col justify-center">
+            <div className="mb-6 inline-flex w-fit items-center gap-2 rounded-full border border-blue-100 bg-white px-4 py-2 text-sm font-black text-blue-700 shadow-sm">
+              💧 Demo comercial lista para enseñar
+            </div>
+            <h1 className="max-w-4xl text-5xl font-black tracking-[-0.055em] text-[#061b3a] md:text-7xl">
+              Una página bonita que también captura prospectos.
+            </h1>
+            <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600 md:text-xl">
+              Esta es una demo genérica: muestra cómo un negocio puede explicar su servicio, resolver dudas y convertir mensajes de Facebook/Instagram en leads listos para cotizar o agendar.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <a href="#demo" className="rounded-2xl bg-[#0b63f6] px-6 py-4 text-center text-sm font-black text-white shadow-xl shadow-blue-200 hover:bg-[#064fc5]">
+                Ver flujo de lead →
+              </a>
+              <a href="#paquete" className="rounded-2xl border border-blue-100 bg-white px-6 py-4 text-center text-sm font-black text-[#083b82] shadow-sm hover:bg-blue-50">
+                Qué se puede vender
+              </a>
+            </div>
+            <div className="mt-10 grid max-w-2xl grid-cols-3 gap-3">
+              <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-blue-100">
+                <div className="text-2xl font-black">24/7</div>
+                <div className="text-xs font-bold text-slate-500">respuesta inicial</div>
+              </div>
+              <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-blue-100">
+                <div className="text-2xl font-black">6</div>
+                <div className="text-xs font-bold text-slate-500">datos clave del lead</div>
+              </div>
+              <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-blue-100">
+                <div className="text-2xl font-black">1</div>
+                <div className="text-xs font-bold text-slate-500">inbox para seguimiento</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative z-10">
+            <div className="rounded-[2.5rem] bg-gradient-to-br from-[#0b63f6] via-[#07a7d8] to-[#7dd3fc] p-2 shadow-2xl shadow-blue-200">
+              <div className="rounded-[2rem] bg-white p-5">
+                <div className="rounded-[1.5rem] bg-[#f1f8ff] p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="rounded-full bg-white px-3 py-1 text-xs font-black text-blue-700 shadow-sm">Simulación web</span>
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-700">Lead activo</span>
+                  </div>
+                  <div className="mt-8 rounded-[1.5rem] bg-white p-5 shadow-sm">
+                    <div className="text-xs font-black uppercase tracking-[0.22em] text-sky-500">Servicio en 3 pasos</div>
+                    <h2 className="mt-3 text-3xl font-black tracking-tight text-[#061b3a]">Agua limpia, instalación rápida, seguimiento incluido.</h2>
+                    <p className="mt-3 text-sm leading-6 text-slate-500">Texto editable para cualquier negocio: filtros, instalación, mantenimiento, citas o cotizaciones.</p>
+                    <div className="mt-5 grid grid-cols-3 gap-2">
+                      {['Cotiza', 'Agenda', 'Instala'].map((x) => <div key={x} className="rounded-2xl bg-blue-50 p-3 text-center text-xs font-black text-blue-700">{x}</div>)}
+                    </div>
+                  </div>
+                  <div className="mt-4 rounded-[1.5rem] bg-[#082452] p-5 text-white">
+                    <div className="text-sm font-bold text-sky-200">Prospecto capturado</div>
+                    <div className="mt-2 text-2xl font-black">Casa · zona centro</div>
+                    <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/20"><div className="h-full w-[78%] rounded-full bg-sky-300" /></div>
+                    <div className="mt-2 text-xs font-semibold text-white/70">78% listo para cotizar</div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+      </section>
 
-        <div id="demo" className="flex items-center">
-          <div className="w-full rounded-[2rem] border border-slate-200 bg-white p-4 shadow-xl shadow-slate-200/70">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-4">
-              <div>
-                <div className="text-sm font-bold text-slate-900">Simulación de conversación</div>
-                <div className="text-xs text-slate-500">Ejemplo genérico para servicios con instalación/cotización</div>
-              </div>
-              <div className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">Lead detectado</div>
+      <section id="problema" className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
+        <div className="mx-auto max-w-3xl text-center">
+          <div className="text-xs font-black uppercase tracking-[0.25em] text-blue-500">¿Te suena familiar?</div>
+          <h2 className="mt-3 text-4xl font-black tracking-tight text-[#061b3a] md:text-5xl">El problema no es falta de interés. Es falta de seguimiento.</h2>
+          <p className="mt-4 text-lg text-slate-600">Una landing puede verse bonita, pero si no captura y ordena leads, sigue dejando dinero en la mesa.</p>
+        </div>
+        <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {painPoints.map(([title, text]) => (
+            <div key={title} className="rounded-[1.75rem] border border-blue-100 bg-white p-6 shadow-sm">
+              <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-xl">•</div>
+              <h3 className="text-lg font-black text-[#061b3a]">{title}</h3>
+              <p className="mt-3 text-sm leading-6 text-slate-600">{text}</p>
             </div>
+          ))}
+        </div>
+      </section>
 
-            <div className="grid gap-5 lg:grid-cols-[1fr_0.8fr]">
-              <div className="space-y-3 rounded-3xl bg-slate-50 p-4">
+      <section id="como-funciona" className="bg-white py-16">
+        <div className="mx-auto max-w-7xl px-5 lg:px-8">
+          <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr]">
+            <div>
+              <div className="text-xs font-black uppercase tracking-[0.25em] text-blue-500">Solo 3 pasos</div>
+              <h2 className="mt-3 text-4xl font-black tracking-tight text-[#061b3a] md:text-5xl">De mensaje suelto a lead ordenado.</h2>
+              <p className="mt-4 text-lg leading-8 text-slate-600">El objetivo de la demo es que el prospecto entienda el sistema sin tocar todavía su marca real.</p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-3">
+              {steps.map(([num, title, text]) => (
+                <div key={title} className="rounded-[1.75rem] bg-[#f4f8ff] p-6 ring-1 ring-blue-100">
+                  <div className="grid h-10 w-10 place-items-center rounded-full bg-[#0b63f6] text-sm font-black text-white">{num}</div>
+                  <h3 className="mt-5 text-xl font-black text-[#061b3a]">{title}</h3>
+                  <p className="mt-3 text-sm leading-6 text-slate-600">{text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="demo" className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
+        <div className="rounded-[2.5rem] bg-[#082452] p-4 shadow-2xl shadow-blue-200 md:p-6">
+          <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+            <div className="rounded-[2rem] bg-white p-5 md:p-7">
+              <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-5">
+                <div>
+                  <div className="text-sm font-black text-[#061b3a]">Conversación simulada</div>
+                  <div className="text-xs font-semibold text-slate-500">Ejemplo de mensaje desde anuncio o DM</div>
+                </div>
+                <div className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700">Lead detectado</div>
+              </div>
+              <div className="space-y-3 rounded-[1.5rem] bg-slate-50 p-4">
                 {demoMessages.map((m, idx) => (
                   <div key={idx} className={m.who === 'Prospecto' ? 'flex justify-end' : 'flex justify-start'}>
                     <div className={m.who === 'Prospecto'
-                      ? 'max-w-[82%] rounded-2xl bg-violet-600 px-3 py-2 text-sm text-white'
-                      : 'max-w-[82%] rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800'}>
-                      <div className="mb-1 text-[10px] font-bold opacity-70">{m.who}</div>
+                      ? 'max-w-[82%] rounded-2xl bg-[#0b63f6] px-4 py-3 text-sm font-medium text-white'
+                      : 'max-w-[82%] rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-800'}>
+                      <div className="mb-1 text-[10px] font-black uppercase tracking-wide opacity-60">{m.who}</div>
                       {m.text}
                     </div>
                   </div>
                 ))}
               </div>
-
-              <aside className="rounded-3xl border border-slate-200 bg-white p-4">
-                <div className="mb-3 text-sm font-bold text-slate-900">Resumen para el negocio</div>
-                <div className="space-y-2">
-                  {leadFields.map(([label, value]) => (
-                    <div key={label} className="rounded-xl bg-slate-50 px-3 py-2">
-                      <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</div>
-                      <div className="text-sm font-semibold text-slate-800">{value}</div>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-4 rounded-2xl bg-violet-50 p-3 text-sm text-violet-900">
-                  Siguiente paso sugerido: enviar cotización inicial o agendar visita de instalación.
-                </div>
-              </aside>
             </div>
+
+            <aside className="rounded-[2rem] bg-[#eaf5ff] p-5 md:p-7">
+              <div className="text-sm font-black text-[#061b3a]">Resumen que recibe el negocio</div>
+              <div className="mt-5 grid gap-3">
+                {leadFields.map(([label, value]) => (
+                  <div key={label} className="rounded-2xl bg-white px-4 py-3 shadow-sm">
+                    <div className="text-[11px] font-black uppercase tracking-wide text-slate-400">{label}</div>
+                    <div className="text-sm font-black text-[#061b3a]">{value}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-5 rounded-2xl bg-[#0b63f6] p-4 text-sm font-bold leading-6 text-white">
+                Siguiente paso: cotizar, tomar conversación o agendar visita desde el panel.
+              </div>
+            </aside>
           </div>
+        </div>
+      </section>
+
+      <section id="paquete" className="bg-white py-16">
+        <div className="mx-auto max-w-7xl px-5 lg:px-8">
+          <div className="mx-auto max-w-3xl text-center">
+            <div className="text-xs font-black uppercase tracking-[0.25em] text-blue-500">Lo que se puede vender</div>
+            <h2 className="mt-3 text-4xl font-black tracking-tight text-[#061b3a] md:text-5xl">No solo un bot. Un mini sistema comercial.</h2>
+            <p className="mt-4 text-lg text-slate-600">La página da confianza; el agente captura; el admin permite seguimiento humano.</p>
+          </div>
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
+            {offerCards.map(([title, text]) => (
+              <div key={title} className="rounded-[1.75rem] border border-blue-100 bg-[#f8fbff] p-6">
+                <h3 className="text-xl font-black text-[#061b3a]">{title}</h3>
+                <p className="mt-3 text-sm leading-6 text-slate-600">{text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-5 py-16 lg:px-8">
+        <div className="rounded-[2.5rem] bg-gradient-to-br from-[#0b63f6] to-[#072e65] p-8 text-center text-white md:p-12">
+          <div className="text-sm font-black uppercase tracking-[0.25em] text-sky-200">Demo editable</div>
+          <h2 className="mx-auto mt-3 max-w-3xl text-4xl font-black tracking-tight md:text-5xl">Esta misma estructura se puede convertir en página real para cualquier negocio.</h2>
+          <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-blue-100">Primero mostramos cómo funciona. Si le gusta, después se adapta a su marca, servicios, cobertura, preguntas frecuentes y canales de Meta.</p>
+          <a href="#demo" className="mt-7 inline-flex rounded-2xl bg-white px-6 py-4 text-sm font-black text-[#0b63f6] shadow-xl shadow-blue-900/20">Revisar demo otra vez</a>
         </div>
       </section>
 
