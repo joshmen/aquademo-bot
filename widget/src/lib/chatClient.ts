@@ -11,7 +11,7 @@
  * y un frame final con { done:true, sources?, handoff? } (o el campo [DONE]).
  */
 
-const VISITOR_ID_KEY = "handy_chat_visitor_id";
+const VISITOR_ID_KEY = "chatbot_suite_visitor_id";
 
 function getBaseUrl(): string {
   const url =

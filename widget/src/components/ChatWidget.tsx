@@ -37,7 +37,7 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
   // segun abierto/cerrado. Solo se manda el booleano (sin datos sensibles).
   useEffect(() => {
     if (!embed || typeof window === 'undefined' || !window.parent) return;
-    window.parent.postMessage({ source: 'handysuites-widget', open }, '*');
+    window.parent.postMessage({ source: 'chatbot-suite-widget', open }, '*');
   }, [open, embed]);
 
   // Inicia la conversacion al abrir por primera vez.
@@ -49,7 +49,7 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
         if (!alive) return;
         setPublicId(publicId);
         setMsgs([
-          { id: nextId(), role: 'bot', text: 'Hola 👋 Soy el asistente de Handy Suites. ¿En que te ayudo?' },
+          { id: nextId(), role: 'bot', text: 'Hola 👋 Soy el asistente virtual. ¿En que te ayudo?' },
         ]);
       })
       .catch(() => {
@@ -132,7 +132,7 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
       {open && (
         <div className="fixed bottom-24 right-5 z-50 flex h-[460px] w-[360px] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
           <div className="flex items-center gap-2 px-4 py-3 text-white" style={{ background: BOT_PURPLE }}>
-            <span className="font-semibold">Preguntale a Handy</span>
+            <span className="font-semibold">Asistente virtual</span>
             {agentJoined && (
               <span className="ml-auto rounded-full bg-white/20 px-2 py-0.5 text-[11px]">Asesor en linea</span>
             )}

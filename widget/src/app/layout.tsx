@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Handy Suites · Chat widget',
-  description: 'Widget de chat de la landing de Handy Suites',
+  title: 'Chat widget demo',
+  description: 'Widget de chat generico para demostraciones',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

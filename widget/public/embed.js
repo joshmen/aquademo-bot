@@ -1,5 +1,5 @@
 /**
- * embed.js : loader del widget "Preguntale a Handy" para cualquier sitio.
+ * embed.js : loader generico del widget para cualquier sitio.
  *
  * Uso (una sola etiqueta, diferida, sin acoplarse al React del host):
  *   <script async src="https://TU-WIDGET/embed.js"></script>
@@ -12,8 +12,8 @@
 (function () {
   'use strict';
 
-  if (window.__handyWidgetLoaded) return;
-  window.__handyWidgetLoaded = true;
+  if (window.__chatbotSuiteWidgetLoaded) return;
+  window.__chatbotSuiteWidgetLoaded = true;
 
   var current = document.currentScript || (function () {
     var s = document.getElementsByTagName('script');
@@ -28,8 +28,8 @@
 
   var iframe = document.createElement('iframe');
   iframe.src = origin + '/embed';
-  iframe.title = 'Chat de Handy Suites';
-  iframe.setAttribute('aria-label', 'Chat de Handy Suites');
+  iframe.title = 'Chat de asistencia';
+  iframe.setAttribute('aria-label', 'Chat de asistencia');
   iframe.allowTransparency = true;
   iframe.style.cssText = [
     'position:fixed',
@@ -53,7 +53,7 @@
   window.addEventListener('message', function (e) {
     if (origin && e.origin !== origin) return;
     var d = e.data;
-    if (!d || d.source !== 'handysuites-widget') return;
+    if (!d || d.source !== 'chatbot-suite-widget') return;
     if (d.open) {
       iframe.style.width = OPEN.w;
       iframe.style.height = OPEN.h;
