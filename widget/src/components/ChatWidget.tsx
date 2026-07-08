@@ -11,34 +11,30 @@ import {
   type ReceiveSubscription,
 } from '@/lib/chatClient';
 
-const LOGO_SRC = '/demo-assets/renovacion/extra/chat-logo.png';
+const BRAND = 'AquaDemo';
 
 type Role = 'visitor' | 'bot' | 'agent' | 'system';
-interface Msg {
-  id: string;
-  role: Role;
-  text: string;
-}
+interface Msg { id: string; role: Role; text: string; }
 
 let _seq = 0;
 const nextId = () => `m${++_seq}`;
 
-const suggestedPrompts = [
+// Chips iniciales (paso "tipo" del prototipo widget-bot).
+const SUGGESTED = [
   'Quiero cotizar para casa',
-  '¿Cómo agenda una instalación?',
-  'Tengo negocio/oficina',
+  'Tengo negocio u oficina',
+  '¿Cómo agendan la instalación?',
 ];
 
-function RoleAvatar({ role }: { role: Role }) {
-  if (role === 'visitor') return null;
-  if (role === 'agent') {
-    return <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#0755B8] text-[10px] font-black text-white">A</div>;
-  }
-  return <img src={LOGO_SRC} alt="Asistente" className="mt-1 h-8 w-8 shrink-0 rounded-md border border-[#DED8CF] bg-white object-cover" />;
+function Drop({ size }: { size: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24"><path d="M12 2C12 2 5 10.2 5 15a7 7 0 0 0 14 0C19 10.2 12 2 12 2Z" style={{ fill: '#fff' }} /></svg>;
 }
 
-export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
-  const [open, setOpen] = useState(false);
+/**
+ * Caja del bot (idéntica a prototypes/widget-bot.dc.html) conectada al backend real.
+ * `open` la controla el contenedor (landing o /embed). No renderiza burbuja propia.
+ */
+export function ChatWidget({ open = true, embed = false }: { open?: boolean; embed?: boolean } = {}) {
   const [publicId, setPublicId] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [draft, setDraft] = useState('');
@@ -46,6 +42,7 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
   const [agentJoined, setAgentJoined] = useState(false);
   const subRef = useRef<ReceiveSubscription | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const seenIncomingRef = useRef<Set<number>>(new Set());
   const lastIncomingIdRef = useRef<number | undefined>(undefined);
 
@@ -64,21 +61,17 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
       if (ev.text?.toLowerCase().includes('asesor')) setAgentJoined(true);
       setMsgs((m) => [...m, { id: nextId(), role: 'system', text: ev.text ?? '' }]);
     } else if (ev.type === 'closed') {
-      setMsgs((m) => [...m, { id: nextId(), role: 'system', text: 'La conversacion se cerro.' }]);
+      setMsgs((m) => [...m, { id: nextId(), role: 'system', text: 'La conversación se cerró.' }]);
     }
   }, []);
 
+  // Avisa al loader del iframe (embed.js) para redimensionar según abierto/cerrado.
   useEffect(() => {
     if (!embed || typeof window === 'undefined' || !window.parent) return;
     window.parent.postMessage({ source: 'chatbot-suite-widget', open }, '*');
   }, [open, embed]);
 
-  useEffect(() => {
-    const openChat = () => setOpen(true);
-    window.addEventListener('aquademo:open-chat', openChat);
-    return () => window.removeEventListener('aquademo:open-chat', openChat);
-  }, []);
-
+  // Inicia la conversación real al abrir.
   useEffect(() => {
     if (!open || publicId) return;
     let alive = true;
@@ -86,22 +79,13 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
       .then(({ publicId }) => {
         if (!alive) return;
         setPublicId(publicId);
-        setMsgs([
-          {
-            id: nextId(),
-            role: 'bot',
-            text: 'Hola. Te ayudo a resolver dudas rápidas, entender qué necesitas y dejar tu solicitud lista para cotizar.',
-          },
-        ]);
+        setMsgs([{ id: nextId(), role: 'bot', text: 'Hola. Te ayudo a resolver dudas rápidas, entender qué necesitas y dejar tu solicitud lista para cotizar.' }]);
       })
-      .catch(() => {
-        if (alive) setMsgs([{ id: nextId(), role: 'system', text: 'No se pudo conectar con el chat. Intenta de nuevo.' }]);
-      });
-    return () => {
-      alive = false;
-    };
+      .catch(() => { if (alive) setMsgs([{ id: nextId(), role: 'system', text: 'No se pudo conectar con el chat. Intenta de nuevo.' }]); });
+    return () => { alive = false; };
   }, [open, publicId]);
 
+  // Suscripción a mensajes entrantes (SSE) + polling de respaldo.
   useEffect(() => {
     if (!publicId) return;
     const sub = subscribeReceive(publicId, handleIncoming);
@@ -111,23 +95,16 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
         .then((events) => events.forEach(handleIncoming))
         .catch(() => {});
     }, 3000);
-    return () => {
-      window.clearInterval(poll);
-      sub.close();
-      subRef.current = null;
-    };
+    return () => { window.clearInterval(poll); sub.close(); subRef.current = null; };
   }, [publicId, handleIncoming]);
 
-  useEffect(() => {
-    if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-  }, [msgs]);
+  useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight; }, [msgs, sending]);
 
   const sendText = useCallback(async (value: string) => {
     const text = value.trim();
     if (!text || !publicId || sending) return;
     setDraft('');
     setMsgs((m) => [...m, { id: nextId(), role: 'visitor', text }]);
-
     setSending(true);
     const botId = nextId();
     setMsgs((m) => [...m, { id: botId, role: 'bot', text: '' }]);
@@ -141,151 +118,69 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
     });
   }, [publicId, sending]);
 
-  const send = useCallback(async () => sendText(draft), [draft, sendText]);
-
+  const send = useCallback(() => { const el = inputRef.current; const v = el ? el.value : draft; void sendText(v); }, [draft, sendText]);
+  const onKey = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); send(); } };
   const askHuman = useCallback(async () => {
     if (!publicId) return;
     try {
       await requestHandoff(publicId);
-      setMsgs((m) => [...m, { id: nextId(), role: 'system', text: 'Listo. Te estamos pasando con un asesor.' }]);
+      setMsgs((m) => [...m, { id: nextId(), role: 'system', text: 'Te estamos pasando con un asesor…' }]);
     } catch {
       setMsgs((m) => [...m, { id: nextId(), role: 'system', text: 'No se pudo solicitar un asesor.' }]);
     }
   }, [publicId]);
 
+  const showChips = !agentJoined && msgs.length <= 1 && !sending && !!publicId;
+
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-md border border-[#111111] bg-[#111111] px-3 py-3 text-white shadow-[0_18px_44px_rgba(17,17,17,.22)] transition duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-[#111111]"
-        aria-label={open ? 'Cerrar chat' : 'Abrir chat'}
-      >
-        <span className="flex h-11 w-11 items-center justify-center rounded bg-white">
-          {open ? <span className="text-2xl font-light text-[#111111]">×</span> : <img src={LOGO_SRC} alt="" className="h-9 w-9 object-cover" />}
-        </span>
-        <span className="hidden pr-1 text-left leading-tight sm:block">
-          <span className="block text-[10px] font-bold uppercase tracking-[0.18em] opacity-70">Asistente</span>
-          <span className="block text-sm font-semibold">Cotizar ahora</span>
-        </span>
-      </button>
-
-      {open && (
-        <div className="fixed bottom-24 right-5 z-50 flex h-[610px] w-[404px] max-w-[calc(100vw-2rem)] animate-[fadeUp_.22s_ease-out_both] flex-col overflow-hidden rounded-lg border border-[#DED8CF] bg-[#FAF9F6] shadow-[0_24px_70px_rgba(17,17,17,.20)]">
-          <div className="border-b border-[#DED8CF] bg-white px-4 py-4">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <img src={LOGO_SRC} alt="AquaDemo" className="h-11 w-11 rounded-md border border-[#DED8CF] bg-white object-cover" />
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#7B7B78]">Asistente de cotización</div>
-                  <div className="mt-0.5 text-xl font-semibold tracking-[-0.04em] text-[#111111]">AquaDemo</div>
-                  <div className="mt-1 flex items-center gap-2 text-xs font-medium text-[#626260]">
-                    <span className="h-2 w-2 rounded-full bg-[#12BFD1]" />
-                    {agentJoined ? 'Asesor conectado' : 'Respuesta automática activa'}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="flex h-9 w-9 items-center justify-center rounded border border-[#DED8CF] bg-[#FAF9F6] text-xl font-light text-[#111111] hover:bg-white"
-                aria-label="Cerrar chat"
-              >
-                ×
-              </button>
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-2 text-center text-[11px] font-semibold text-[#111111]">
-              <div className="rounded border border-[#DED8CF] bg-[#FAF9F6] p-2">Precio</div>
-              <div className="rounded border border-[#DED8CF] bg-[#FAF9F6] p-2">Zona</div>
-              <div className="rounded border border-[#DED8CF] bg-[#FAF9F6] p-2">Agenda</div>
-            </div>
-          </div>
-
-          <div ref={bodyRef} className="flex-1 space-y-4 overflow-y-auto bg-[#FAF9F6] p-4">
-            {msgs.map((m) =>
-              m.role === 'system' ? (
-                <div key={m.id} className="mx-auto w-fit max-w-[88%] rounded border border-[#DED8CF] bg-white px-3 py-1.5 text-center text-[11px] font-medium text-[#7B7B78]">
-                  {m.text}
-                </div>
-              ) : (
-                <div key={m.id} className={m.role === 'visitor' ? 'flex justify-end' : 'flex justify-start gap-2'}>
-                  <RoleAvatar role={m.role} />
-                  <div
-                    className={[
-                      'max-w-[82%] whitespace-pre-wrap rounded-lg border px-4 py-3 text-sm leading-6',
-                      m.role === 'visitor'
-                        ? 'border-[#111111] bg-[#111111] text-white'
-                        : m.role === 'agent'
-                          ? 'border-[#0755B8] bg-[#0755B8] text-white'
-                          : 'border-[#DED8CF] bg-white text-[#111111]',
-                    ].join(' ')}
-                  >
-                    {m.role === 'agent' && <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] opacity-80">Asesor</div>}
-                    {m.text || (m.role === 'bot' && sending ? (
-                      <span className="inline-flex items-center gap-1">
-                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7B7B78]" />
-                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7B7B78] [animation-delay:.12s]" />
-                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#7B7B78] [animation-delay:.24s]" />
-                      </span>
-                    ) : '')}
-                  </div>
-                </div>
-              )
-            )}
-          </div>
-
-          <div className="border-t border-[#DED8CF] bg-white p-3">
-            {!agentJoined && msgs.length <= 1 && (
-              <div className="mb-3 flex flex-wrap gap-2">
-                {suggestedPrompts.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => void sendText(prompt)}
-                    disabled={!publicId || sending}
-                    className="rounded border border-[#DED8CF] bg-[#FAF9F6] px-3 py-2 text-[11px] font-semibold text-[#111111] transition hover:border-[#111111] hover:bg-white disabled:opacity-50"
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
-            )}
-            {!agentJoined && (
-              <button
-                type="button"
-                onClick={askHuman}
-                className="mb-3 w-full rounded border border-[#111111] bg-white py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#111111] transition hover:bg-[#111111] hover:text-white"
-              >
-                Hablar con una persona
-              </button>
-            )}
-            <div className="flex items-end gap-2 rounded border border-[#DED8CF] bg-[#FAF9F6] p-2 focus-within:border-[#111111]">
-              <textarea
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    void send();
-                  }
-                }}
-                rows={1}
-                placeholder="Escribe tu mensaje..."
-                className="max-h-24 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-[#111111] outline-none placeholder:text-[#7B7B78]"
-              />
-              <button
-                type="button"
-                onClick={() => void send()}
-                disabled={!draft.trim() || sending}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-[#111111] text-lg font-semibold text-white transition hover:bg-[#0755B8] disabled:opacity-40"
-                aria-label="Enviar mensaje"
-              >
-                →
-              </button>
-            </div>
+    <div className="wbx" data-screen-label="Cajita del bot">
+      <div className="wbh">
+        <div className="wbt">
+          <span className="wlogo"><Drop size={20} /></span>
+          <div>
+            <div className="wkick">Asistente de cotización</div>
+            <div className="wname">{BRAND}</div>
+            <div className="wst"><span className="wdot"></span>{agentJoined ? 'Asesor conectado' : 'Respuesta automática activa'}</div>
           </div>
         </div>
-      )}
-    </>
+        <div className="wqi"><span className="wq">Precio</span><span className="wq">Zona</span><span className="wq">Agenda</span></div>
+      </div>
+
+      <div className="wbody" ref={bodyRef}>
+        {msgs.map((m) => {
+          if (m.role === 'system') return <div key={m.id} className="wrow wrs"><span className="wms">{m.text}</span></div>;
+          const typing = m.role === 'bot' && m.text === '' && sending;
+          const rowCls = m.role === 'visitor' ? 'wrow wrv' : 'wrow';
+          const bubbleCls = m.role === 'visitor' ? 'wm wmv' : m.role === 'agent' ? 'wm wma' : typing ? 'wm wmb wtyp' : 'wm wmb';
+          return (
+            <div key={m.id} className={rowCls}>
+              {m.role === 'bot' && <span className="wav"><Drop size={14} /></span>}
+              {m.role === 'agent' && <span className="wav wava">CA</span>}
+              <div className={bubbleCls}>
+                {m.role === 'agent' && <span className="wlab">Asesor · Carlos</span>}
+                {typing ? (<><span className="wtd"></span><span className="wtd wtd2"></span><span className="wtd wtd3"></span></>) : m.text}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="wfoot">
+        {showChips && (
+          <div className="wchips">
+            {SUGGESTED.map((c) => (
+              <button key={c} className="wchip" onClick={() => void sendText(c)} disabled={!publicId || sending}>{c}</button>
+            ))}
+          </div>
+        )}
+        {!agentJoined && (
+          <button className="whum" onClick={askHuman}>Hablar con una persona</button>
+        )}
+        <div className="wcomp">
+          <input className="wcin" ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Escribe tu mensaje…" onKeyDown={onKey} />
+          <button className="wsend" onClick={send} disabled={!publicId || sending || !draft.trim()}>→</button>
+        </div>
+      </div>
+    </div>
   );
 }

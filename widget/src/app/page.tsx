@@ -1,280 +1,245 @@
-import { ChatWidget } from '@/components/ChatWidget';
+import { ChatLauncher } from '@/components/ChatLauncher';
 import { OpenChatButton } from '@/components/OpenChatButton';
-import { ADMIN_DEMO_URL, SiteHeader } from '@/components/SiteHeader';
 
 const brand = 'AquaDemo';
 
-const stats = [
-  ['24/7', 'Respuesta inicial'],
-  ['6 datos', 'Lead para cotizar'],
-  ['3 min', 'Para precalificar'],
-];
+// Backoffice real: en la demo apunta al túnel del admin (equivale a "Backoffice Concepto.dc.html").
+const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || 'https://gmt-live-exists-amenities.trycloudflare.com';
 
-const pains = [
-  ['01', 'Garrafones cada semana', 'Cargar, pedir, esperar y almacenar agua se vuelve una tarea fija en casa u oficina.'],
-  ['02', 'Gasto que no se ve', 'Entre garrafones, propinas y compras urgentes, el costo mensual rara vez queda claro.'],
-  ['03', 'Dudas de calidad', 'Sabor a plástico, cloro o sarro hacen que el cliente busque una solución más confiable.'],
-  ['04', 'Seguimiento desordenado', 'El negocio recibe mensajes sueltos y pierde prospectos listos para cotizar.'],
-];
+const VIDEO_SRC = '/demo-assets/video/water-lead-agent-demo.mp4';
 
-const products = [
-  {
-    name: 'Purificador bajo tarja',
-    tag: 'Casa',
-    price: 'desde $4,900',
-    suffix: ' instalado',
-    image: '/demo-assets/renovacion/bajo-tarja.png',
-    copy: 'Equipo compacto para cocina. Ideal para dejar de comprar garrafones y tener agua lista en el grifo.',
-  },
-  {
-    name: 'Ósmosis inversa',
-    tag: 'Familia · más pedido',
-    price: '$7,900 – $12,900',
-    image: '/demo-assets/renovacion/familia.png',
-    featured: true,
-    copy: 'Para zonas con agua dura, sabor fuerte o mayor exigencia de filtrado. Incluye revisión del punto de instalación.',
-  },
-  {
-    name: 'Plan oficina',
-    tag: 'Negocio',
-    price: 'cotización por consumo',
-    image: '/demo-assets/renovacion/grifo.png',
-    copy: 'Para equipos, consultorios y negocios con alto consumo. El bot pide personas, zona y horario.',
-  },
-  {
-    name: 'Mantenimiento',
-    tag: 'Servicio',
-    price: '$850 – $1,800',
-    image: '/demo-assets/renovacion/instalacion.png',
-    copy: 'Cambio de filtros, limpieza, revisión de flujo y detección de fugas para clientes existentes.',
-  },
-];
-
-const calc = [
-  ['4 garrafones / semana', '$1,120', 'al mes, estimado entre garrafones, propinas y compras urgentes.'],
-  ['12 meses', '$13,440', 'visibles al año. El purificador se justifica frente a este gasto recurrente.'],
-  ['2 personas cargando', '0 vueltas', 'al expendio. Agua lista en el grifo, sin pedidos ni almacenaje.'],
-];
-
-const steps = [
-  ['01', 'Pregunta', 'El prospecto pregunta por precio, instalación o mantenimiento, a cualquier hora.'],
-  ['02', 'Califica', 'El agente solicita casa/oficina/negocio, zona, consumo, teléfono y horario.'],
-  ['03', 'Entrega', 'El backoffice muestra conversación, estado, canal y resumen para seguimiento.'],
-];
-
-const stories = [
-  ['María · Casa', '“Quería dejar de pedir garrafones. El chat me pidió zona, consumo y horario; al día siguiente ya tenía cotización.”'],
-  ['Daniel · Oficina', '“Antes nos llegaban mensajes sueltos. Ahora cada prospecto entra con resumen, interés y siguiente paso.”'],
-  ['Laura · Consultorio', '“Nos gustó que el bot no solo responde: separa curiosos de clientes listos para agendar.”'],
-];
+function Drop({ size, fill = 'var(--acc)' }: { size: number; fill?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24">
+      <path d="M12 2C12 2 5 10.2 5 15a7 7 0 0 0 14 0C19 10.2 12 2 12 2Z" style={{ fill }}></path>
+    </svg>
+  );
+}
 
 export default function Home() {
   return (
-    <main className="renovation-page min-h-screen bg-[#f3f8f8] text-[#07222e]">
-      <div className="demo-strip">
-        <div className="ren-wrap flex items-center justify-between gap-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/70">
-          <span>Demo white-label · textos, precios y marca se personalizan por cliente</span>
-          <a href={ADMIN_DEMO_URL} target="_blank" rel="noreferrer" className="border-b border-white/30 text-white">ver backoffice →</a>
+    <>
+      <div id="top" data-screen-label="Barra demo" className="dbar demo-only">
+        <div className="wrap dbin fx ac jb gap16">
+          <span>DEMO WHITE-LABEL · textos, precios y marca se personalizan por cliente</span>
+          <a className="dblink" href={ADMIN_URL} target="_blank" rel="noopener noreferrer">ver backoffice →</a>
         </div>
       </div>
-      <SiteHeader />
 
-      <section id="top" className="ren-hero relative overflow-hidden bg-[#07222e] text-[#f2fafb]">
-        <video
-          className="absolute inset-0 h-full w-full object-cover opacity-80 ren-kenburns"
-          src="/demo-assets/video/water-lead-agent-demo.mp4"
-          poster="/demo-assets/renovacion/hero.png"
-          autoPlay
-          muted
-          loop
-          playsInline
-        />
-        <div className="absolute inset-0 bg-[#041016]/72" />
-        <div className="ren-wrap relative z-10 py-28 md:py-36">
-          <div className="max-w-[680px]">
-            <div className="ren-kick text-[#0fa3c2]">Página + bot + backoffice · purificadores</div>
-            <h1 className="ren-h1 mt-5 text-[#f2fafb]">Deja de perder clientes que preguntan por <span className="text-[#0fa3c2]">agua</span>.</h1>
-            <p className="mt-6 max-w-[58ch] text-lg leading-8 text-[#ecf8fa]/80">
-              Una página comercial con bot operativo: explica productos, calcula interés, captura datos y entrega el lead listo para cotizar.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a className="ren-btn bg-[#0fa3c2] text-white ring-[#0fa3c2] hover:bg-white hover:text-[#07222e]" href="#productos">Ver productos</a>
-              <a className="ren-btn bg-transparent text-white ring-white/35 hover:ring-white" href={ADMIN_DEMO_URL} target="_blank" rel="noreferrer">Abrir backoffice</a>
+      <div className="nav" data-screen-label="Navegación">
+        <div className="wrap nin fx ac jb">
+          <a href="#top" className="logo">
+            <Drop size={24} />
+            <span>{brand}</span>
+            <span className="wl demo-only">white-label</span>
+          </a>
+          <div className="fx ac gap24">
+            <a className="nlink" href="#problema">Problema</a>
+            <a className="nlink" href="#productos">Productos</a>
+            <a className="nlink" href="#flujo">Flujo</a>
+            <a className="nlink" href="#backoffice">Backoffice</a>
+          </div>
+          <OpenChatButton className="btn btns">Probar el bot</OpenChatButton>
+        </div>
+      </div>
+
+      <div className="hero" data-screen-label="Hero">
+        <video className="hvid" src={VIDEO_SRC} poster="/demo-assets/renovacion/hero.png" autoPlay muted loop playsInline preload="auto" />
+        <div className="hscrim"></div>
+        <div className="wrap" style={{ position: 'relative', zIndex: 1 }}>
+          <div style={{ maxWidth: 660 }}>
+            <div className="kick">Página + bot + backoffice · purificadores</div>
+            <h1 className="h1">Deja de perder clientes que preguntan por <span className="aq">agua</span>.</h1>
+            <p className="lead">Una página comercial con bot operativo: explica productos, calcula interés, captura datos y entrega el lead listo para cotizar.</p>
+            <div className="fx ac gap12 mt16" style={{ marginTop: 30 }}>
+              <a className="btn btnw" href="#productos">Ver productos</a>
+              <a className="btn btng" href={ADMIN_URL} target="_blank" rel="noopener noreferrer">Abrir backoffice</a>
             </div>
-            <div className="mt-12 flex border-t border-white/20 pt-5">
-              {stats.map(([value, label], i) => (
-                <div key={value} className={`flex-1 ${i ? 'border-l border-white/20 pl-6' : ''}`}>
-                  <div className="font-display text-3xl font-black tracking-tight">{value}</div>
-                  <div className="mt-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-white/60">{label}</div>
-                </div>
-              ))}
+            <div className="stats">
+              <div className="stat" style={{ borderLeft: 0, paddingLeft: 0 }}><div className="sn">24/7</div><div className="sl">Respuesta inicial</div></div>
+              <div className="stat"><div className="sn">6 datos</div><div className="sl">Lead para cotizar</div></div>
+              <div className="stat"><div className="sn">3 min</div><div className="sl">Para precalificar</div></div>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section id="problema" className="ren-sec">
-        <div className="ren-wrap">
-          <div className="ren-kick">El problema que sí entiende el cliente</div>
-          <h2 className="ren-h2 mt-4">No vendes “un filtro”.<br />Vendes tranquilidad diaria.</h2>
-          <p className="ren-lead mt-4">Menos explicación técnica, más razones concretas para pedir cotización hoy.</p>
-          <div className="mt-12">
-            {pains.map(([num, title, text], idx) => (
-              <div key={num} className={`ren-prow ${idx === pains.length - 1 ? 'border-b' : ''}`}>
-                <span className="font-mono text-sm font-semibold text-[#0fa3c2]">{num}</span>
-                <h3 className="ren-pt">{title}</h3>
-                <p className="m-0 text-[15.5px] leading-7 text-[#07222e]/60">{text}</p>
-              </div>
-            ))}
+      <div className="sec" id="problema" data-screen-label="Problema">
+        <div className="wrap">
+          <div className="kick">El problema que sí entiende el cliente</div>
+          <h2 className="h2">No vendes &quot;un filtro&quot;.<br />Vendes tranquilidad diaria.</h2>
+          <p className="lead">Menos explicación técnica, más razones concretas para pedir cotización hoy.</p>
+          <div style={{ marginTop: 44 }}>
+            <div className="prow"><span className="pn">01</span><h3 className="pt">Garrafones cada semana</h3><p className="pd">Cargar, pedir, esperar y almacenar agua se vuelve una tarea fija en casa u oficina.</p></div>
+            <div className="prow"><span className="pn">02</span><h3 className="pt">Gasto que no se ve</h3><p className="pd">Entre garrafones, propinas y compras urgentes, el costo mensual rara vez queda claro.</p></div>
+            <div className="prow"><span className="pn">03</span><h3 className="pt">Dudas de calidad</h3><p className="pd">Sabor a plástico, cloro o sarro hacen que el cliente busque una solución más confiable.</p></div>
+            <div className="prow" style={{ borderBottom: '1px solid var(--line)' }}><span className="pn">04</span><h3 className="pt">Seguimiento desordenado</h3><p className="pd">El negocio recibe mensajes sueltos y pierde prospectos listos para cotizar.</p></div>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section id="productos" className="ren-sec pt-5">
-        <div className="ren-wrap">
-          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+      <div className="sec" id="productos" style={{ paddingTop: 20 }} data-screen-label="Catálogo">
+        <div className="wrap">
+          <div className="shead">
             <div>
-              <div className="ren-kick">Catálogo para cotizar</div>
-              <h2 className="ren-h2 mt-4">Más productos en pantalla.<br />Más caminos al bot.</h2>
+              <div className="kick">Catálogo para cotizar</div>
+              <h2 className="h2">Más productos en pantalla.<br />Más caminos al bot.</h2>
             </div>
-            <OpenChatButton className="ren-btn bg-transparent text-[#07222e] ring-[#07222e]/15 hover:ring-[#07222e]">Probar flujo</OpenChatButton>
+            <OpenChatButton className="btn btng">Probar flujo</OpenChatButton>
           </div>
-          <div className="mt-12 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {products.map((product) => (
-              <article key={product.name} className={`ren-product ${product.featured ? 'ren-product-featured' : ''}`}>
-                <div className="-mx-6 -mt-6 mb-4 h-[150px] overflow-hidden rounded-t-[19px] bg-[#e9f1f2]">
-                  <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
-                </div>
-                <span className="ren-chip w-fit">{product.tag}</span>
-                <h3 className="mt-4 text-[19px] font-bold tracking-tight">{product.name}</h3>
-                <div className="font-display text-2xl font-black tracking-tight text-current">{product.price}<span className="text-sm font-medium opacity-55">{product.suffix}</span></div>
-                <p className="min-h-[112px] text-sm leading-6 opacity-70">{product.copy}</p>
-                <OpenChatButton className="mt-auto text-left text-sm font-bold text-current hover:text-[#0fa3c2]">Cotizar con bot →</OpenChatButton>
-              </article>
-            ))}
+          <div className="pgrid">
+            <div className="card prod">
+              <div className="pimg"><img className="cover" src="/demo-assets/renovacion/bajo-tarja.png" alt="Purificador bajo tarja" /></div>
+              <span className="chip" style={{ alignSelf: 'flex-start' }}>Casa</span>
+              <h3 className="pt fs16" style={{ fontSize: 19, marginTop: 6 }}>Purificador bajo tarja</h3>
+              <div className="price">desde $4,900<span style={{ fontSize: 13, fontWeight: 500, color: 'var(--mut)' }}> instalado</span></div>
+              <p className="pdesc">Equipo compacto para cocina. Ideal para dejar de comprar garrafones y tener agua lista en el grifo.</p>
+              <OpenChatButton className="plink">Cotizar con bot →</OpenChatButton>
+            </div>
+            <div className="card prod feat">
+              <div className="pimg"><img className="cover" src="/demo-assets/renovacion/familia.png" alt="Familia sirviendo agua purificada" /></div>
+              <span className="chip" style={{ alignSelf: 'flex-start' }}>Familia · más pedido</span>
+              <h3 className="pt" style={{ fontSize: 19, marginTop: 6 }}>Ósmosis inversa</h3>
+              <div className="price">$7,900 – $12,900</div>
+              <p className="pdesc">Para zonas con agua dura, sabor fuerte o mayor exigencia de filtrado. Incluye revisión del punto de instalación.</p>
+              <OpenChatButton className="plink">Cotizar con bot →</OpenChatButton>
+            </div>
+            <div className="card prod">
+              <div className="pimg"><img className="cover" src="/demo-assets/renovacion/grifo.png" alt="Agua purificada en grifo" /></div>
+              <span className="chip" style={{ alignSelf: 'flex-start' }}>Negocio</span>
+              <h3 className="pt" style={{ fontSize: 19, marginTop: 6 }}>Plan oficina</h3>
+              <div className="price" style={{ fontSize: 19, padding: '2px 0' }}>cotización por consumo</div>
+              <p className="pdesc">Para equipos, consultorios y negocios con alto consumo. El bot pide personas, zona y horario.</p>
+              <OpenChatButton className="plink">Cotizar con bot →</OpenChatButton>
+            </div>
+            <div className="card prod">
+              <div className="pimg"><img className="cover" src="/demo-assets/renovacion/instalacion.png" alt="Técnico instalando purificador" /></div>
+              <span className="chip" style={{ alignSelf: 'flex-start' }}>Servicio</span>
+              <h3 className="pt" style={{ fontSize: 19, marginTop: 6 }}>Mantenimiento</h3>
+              <div className="price">$850 – $1,800</div>
+              <p className="pdesc">Cambio de filtros, limpieza, revisión de flujo y detección de fugas. Reactiva clientes existentes.</p>
+              <OpenChatButton className="plink">Cotizar con bot →</OpenChatButton>
+            </div>
           </div>
-          <div className="mt-4 flex flex-wrap gap-x-7 gap-y-3 rounded-[20px] border border-[#07222e]/15 bg-white px-7 py-5 text-sm font-medium text-[#07222e]/75">
-            {['Diagnóstico rápido por chat', 'Instalación en una visita', 'Mantenimiento y filtros', 'Lead ordenado en backoffice'].map((x) => <span key={x}><b className="text-[#0fa3c2]">✓</b> {x}</span>)}
-          </div>
-        </div>
-      </section>
-
-      <section className="ren-sec bg-[#07222e] text-[#ecf6f8]">
-        <div className="ren-wrap">
-          <div className="ren-kick text-[#0fa3c2]">Calculadora demo</div>
-          <h2 className="ren-h2 mt-4 text-[#ecf6f8]">Haz visible lo que el cliente<br />ya gasta.</h2>
-          <p className="ren-lead mt-4 text-[#ecf6f8]/65">En vez de solo preguntar “¿quieres precio?”, el bot convierte consumo semanal en una razón clara para cotizar.</p>
-          <div className="mt-12 grid gap-4 md:grid-cols-3">
-            {calc.map(([label, value, text]) => (
-              <div key={label} className="rounded-[20px] border border-white/15 bg-white/[0.04] p-7">
-                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#0fa3c2]">{label}</div>
-                <div className="font-display mt-4 text-5xl font-black tracking-tight">{value}</div>
-                <p className="mt-3 text-sm leading-6 text-[#ecf6f8]/65">{text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="flujo" className="ren-sec">
-        <div className="ren-wrap">
-          <div className="ren-kick">Flujo simple</div>
-          <h2 className="ren-h2 mt-4">Menos explicación. Más claridad.</h2>
-          <p className="ren-lead mt-4">Visitante pregunta, bot califica, asesor recibe contexto y responde desde backoffice.</p>
-          <div className="mt-12 grid gap-4 md:grid-cols-3">
-            {steps.map(([num, title, text]) => (
-              <article key={num} className="relative overflow-hidden rounded-[20px] border border-[#07222e]/15 bg-white p-7">
-                <span className="absolute -right-1 -top-7 font-display text-[110px] font-black leading-none text-[#07222e]/5">{num}</span>
-                <div className="ren-kick">Paso {num}</div>
-                <h3 className="mt-12 text-xl font-bold tracking-tight">{title}</h3>
-                <p className="mt-2 text-sm leading-6 text-[#07222e]/60">{text}</p>
-              </article>
-            ))}
+          <div className="card band">
+            <span className="kick" style={{ marginRight: 8 }}>Todo incluido</span>
+            <span className="ok"><span className="okm">✓</span>Diagnóstico por chat</span>
+            <span className="ok"><span className="okm">✓</span>Instalación en una visita</span>
+            <span className="ok"><span className="okm">✓</span>Casa, oficina y negocio</span>
+            <span className="ok"><span className="okm">✓</span>Mantenimiento de filtros</span>
+            <span className="ok"><span className="okm">✓</span>Garantía con asesor</span>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section id="chat-lead" className="ren-sec pt-0">
-        <div className="ren-wrap">
-          <div className="ren-kick">Del chat al lead</div>
-          <h2 className="ren-h2 mt-4">Así se ve una conversación<br />que termina en venta.</h2>
-          <p className="ren-lead mt-4">El bot pregunta lo justo — tipo, zona, consumo, teléfono — y entrega un resumen listo para cotizar.</p>
-          <div className="mt-11 grid items-center gap-8 lg:grid-cols-[1.05fr_0.95fr]">
-            <div className="ren-chat-card">
-              <div className="flex items-center gap-2 border-b border-[#07222e]/15 pb-3 text-sm font-bold"><span className="h-2 w-2 rounded-full bg-[#27b06a]" /> Asistente <span className="ren-chip ml-auto">web · fb · ig</span></div>
-              <div className="ren-bubble-in">Hola, quiero dejar de comprar garrafones. ¿Qué me recomiendan?</div>
-              <div className="ren-bubble-out">Claro. ¿Es para casa, oficina o negocio y en qué zona estás?</div>
-              <div className="ren-bubble-in">Casa en Culiacán. Somos 4 personas.</div>
-              <div className="ren-bubble-out">Te conviene bajo tarja u ósmosis. ¿A qué teléfono te contacta un asesor?</div>
+      <div className="sec dark" data-screen-label="Calculadora">
+        <div className="wrap">
+          <div className="kick">Calculadora demo</div>
+          <h2 className="h2">Haz visible lo que el cliente<br />ya gasta.</h2>
+          <p className="lead dim">En vez de solo preguntar &quot;¿quieres precio?&quot;, el bot convierte consumo semanal en una razón clara para cotizar.</p>
+          <div className="cgrid">
+            <div className="calc"><div className="cl">4 garrafones / semana</div><div className="big">$1,120</div><div className="cs">al mes, estimado entre garrafones, propinas y compras urgentes.</div></div>
+            <div className="calc"><div className="cl">12 meses</div><div className="big">$13,440</div><div className="cs">visibles al año. El purificador se paga solo frente a este gasto.</div></div>
+            <div className="calc"><div className="cl">2 personas cargando</div><div className="big">0 vueltas</div><div className="cs">al expendio. Agua lista en el grifo, sin pedidos ni almacenaje.</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div className="sec" id="flujo" data-screen-label="Flujo">
+        <div className="wrap">
+          <div className="kick">Flujo simple</div>
+          <h2 className="h2">Menos explicación. Más claridad.</h2>
+          <p className="lead">Visitante pregunta, bot califica, asesor recibe contexto y responde desde backoffice.</p>
+          <div className="fgrid">
+            <div className="card step"><span className="gn">01</span><span className="kick">Paso 01</span><h3 className="st">Pregunta</h3><p className="sd">El prospecto pregunta por precio, instalación o mantenimiento, a cualquier hora.</p></div>
+            <div className="card step"><span className="gn">02</span><span className="kick">Paso 02</span><h3 className="st">Califica</h3><p className="sd">El agente solicita casa/oficina/negocio, zona, consumo, teléfono y horario.</p></div>
+            <div className="card step"><span className="gn">03</span><span className="kick">Paso 03</span><h3 className="st">Entrega</h3><p className="sd">El backoffice muestra conversación, estado, canal y resumen para seguimiento.</p></div>
+          </div>
+        </div>
+      </div>
+
+      <div className="sec" id="chat-lead" style={{ paddingTop: 0 }} data-screen-label="Del chat al lead">
+        <div className="wrap">
+          <div className="kick">Del chat al lead</div>
+          <h2 className="h2">Así se ve una conversación<br />que termina en venta.</h2>
+          <p className="lead">El bot pregunta lo justo — tipo, zona, consumo, teléfono — y entrega un resumen listo para cotizar.</p>
+          <div className="dgrid">
+            <div className="card chat">
+              <div className="chead"><span className="dot"></span><span>Asistente</span><span className="chip" style={{ marginLeft: 'auto' }}>web · fb · ig</span></div>
+              <div className="bu in anim d1">Hola, quiero dejar de comprar garrafones. ¿Qué me recomiendan?</div>
+              <div className="bu out anim d2">Claro. ¿Es para casa, oficina o negocio y en qué zona estás?</div>
+              <div className="bu in anim d3">Casa en Culiacán. Somos 4 personas.</div>
+              <div className="bu out anim d4">Te conviene bajo tarja u ósmosis. ¿A qué teléfono te contacta un asesor?</div>
             </div>
             <div>
-              <div className="mb-4 flex items-center justify-center gap-3 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#0fa3c2]"><span className="h-px w-16 bg-[#07222e]/15" /> el bot entrega <span className="h-px w-16 bg-[#07222e]/15" /></div>
-              <div className="relative rounded-[20px] border border-[#07222e]/15 bg-white p-6 shadow-[0_30px_70px_-38px_rgba(7,34,46,.45)]">
-                <span className="absolute -top-3 right-5 rotate-2 rounded-lg bg-[#0fa3c2] px-3 py-2 font-mono text-[10px] font-black uppercase tracking-[0.14em] text-white">Lead caliente</span>
-                {['Origen|Web / campaña', 'Tipo|Casa · Culiacán', 'Interés|Dejar garrafones', 'Sugerido|Bajo tarja / ósmosis', 'Teléfono|667 ··· 4821'].map((row) => {
-                  const [l, v] = row.split('|');
-                  return <div key={l} className="flex justify-between gap-4 border-b border-dashed border-[#07222e]/15 py-2 text-sm last:border-b-0"><span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#07222e]/60">{l}</span><span className="text-right font-bold">{v}</span></div>;
-                })}
+              <div className="hand anim d5"><span className="hline"></span>el bot entrega<span className="hline"></span></div>
+              <div className="card tick anim d6">
+                <span className="stamp">Lead caliente</span>
+                <div className="trow"><span className="tl">Origen</span><span className="tv">Web / campaña</span></div>
+                <div className="trow"><span className="tl">Tipo</span><span className="tv">Casa · Culiacán</span></div>
+                <div className="trow"><span className="tl">Interés</span><span className="tv">Dejar garrafones</span></div>
+                <div className="trow"><span className="tl">Sugerido</span><span className="tv">Bajo tarja / ósmosis</span></div>
+                <div className="trow" style={{ borderBottom: 0 }}><span className="tl">Teléfono</span><span className="tv">667 ··· 4821</span></div>
               </div>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section id="backoffice" className="ren-sec pt-0">
-        <div className="ren-wrap grid items-center gap-12 lg:grid-cols-[0.95fr_1.05fr]">
+      <div className="sec" id="backoffice" style={{ paddingTop: 0 }} data-screen-label="Backoffice">
+        <div className="wrap bgrid">
           <div>
-            <div className="ren-kick">Backoffice en vivo</div>
-            <h2 className="ren-h2 mt-4">El dueño no recibe caos. Recibe seguimiento.</h2>
-            <p className="ren-lead mt-4">Conversaciones, origen del canal, resumen del lead, estado de atención y control humano desde un solo lugar.</p>
-            <div className="my-7 flex flex-col gap-3 text-sm font-medium text-[#07222e]/75">
-              {['Inbox de conversaciones', 'Lead resumido con interés y estado', 'Handoff humano cuando hace falta', 'Canal web / Facebook / Instagram'].map((x) => <span key={x}><b className="text-[#0fa3c2]">✓</b> {x}</span>)}
+            <div className="kick">Backoffice en vivo</div>
+            <h2 className="h2">El dueño no recibe caos. Recibe seguimiento.</h2>
+            <p className="lead">Conversaciones, origen del canal, resumen del lead, estado de atención y control humano desde un solo lugar.</p>
+            <div className="oklist">
+              <span className="ok"><span className="okm">✓</span>Inbox de conversaciones</span>
+              <span className="ok"><span className="okm">✓</span>Lead resumido con interés y estado</span>
+              <span className="ok"><span className="okm">✓</span>Handoff humano cuando hace falta</span>
+              <span className="ok"><span className="okm">✓</span>Canal web / Facebook / Instagram</span>
             </div>
-            <div className="flex flex-wrap gap-3">
-              <a className="ren-btn bg-[#07222e] text-white ring-[#07222e] hover:bg-[#0fa3c2] hover:ring-[#0fa3c2]" href={ADMIN_DEMO_URL} target="_blank" rel="noreferrer">Abrir backoffice →</a>
+            <div className="fx ac gap12" style={{ flexWrap: 'wrap' }}>
+              <a className="btn" href={ADMIN_URL} target="_blank" rel="noopener noreferrer">Abrir backoffice →</a>
             </div>
           </div>
-          <div className="overflow-hidden rounded-[22px] border border-[#07222e]/15 bg-white shadow-[0_30px_70px_-38px_rgba(7,34,46,.45)]">
-            <img src="/demo-assets/renovacion/backoffice.png" alt="Backoffice renovado" className="h-full w-full object-cover" />
+          <div className="shot"><img className="cover" src="/demo-assets/renovacion/backoffice.png" alt="Backoffice en vivo" /></div>
+        </div>
+      </div>
+
+      <div className="sec" style={{ paddingTop: 0 }} data-screen-label="Testimonios">
+        <div className="wrap">
+          <div className="fx ac gap12"><div className="kick">Historias de ejemplo</div><span className="chip demo-only">contenido de demo</span></div>
+          <h2 className="h2">Prueba social sin fingir reseñas verificadas.</h2>
+          <div className="tgrid">
+            <div className="card quote"><div className="stars">★★★★★</div><p className="qtx">&quot;Quería dejar de pedir garrafones. El chat me pidió zona, consumo y horario; al día siguiente ya tenía cotización.&quot;</p><div className="who">María · Casa</div></div>
+            <div className="card quote"><div className="stars">★★★★★</div><p className="qtx">&quot;Antes nos llegaban mensajes sueltos. Ahora cada prospecto entra con resumen, interés y siguiente paso.&quot;</p><div className="who">Daniel · Oficina</div></div>
+            <div className="card quote"><div className="stars">★★★★★</div><p className="qtx">&quot;Nos gustó que el bot no solo responde: separa curiosos de clientes listos para agendar.&quot;</p><div className="who">Laura · Consultorio</div></div>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section className="ren-sec pt-0">
-        <div className="ren-wrap">
-          <div className="flex items-center gap-3"><div className="ren-kick">Historias de ejemplo</div><span className="ren-chip">contenido de demo</span></div>
-          <h2 className="ren-h2 mt-4">Prueba social sin fingir reseñas verificadas.</h2>
-          <div className="mt-11 grid gap-4 md:grid-cols-3">
-            {stories.map(([who, quote]) => (
-              <article key={who} className="rounded-[20px] border border-[#07222e]/15 bg-white p-7 text-[15px] leading-7">
-                <div className="text-[#0fa3c2] tracking-[3px]">★★★★★</div>
-                <p className="mt-4">{quote}</p>
-                <div className="mt-5 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#07222e]/60">{who}</div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="demo" className="ren-sec pt-0">
-        <div className="ren-wrap">
-          <div className="rounded-[28px] bg-[#07222e] px-7 py-16 text-center text-[#ecf6f8] md:px-16">
-            <div className="ren-kick text-[#0fa3c2]">Demo completa</div>
-            <h2 className="ren-h2 mx-auto mt-4 max-w-4xl text-[#ecf6f8]">Página comercial, bot operativo<br />y backoffice. Todo conectado.</h2>
-            <p className="ren-lead mx-auto mt-4 text-[#ecf6f8]/65">Enseña el flujo completo en una sola sesión: el prospecto pregunta y el lead llega listo para cotizar.</p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <OpenChatButton className="ren-btn bg-[#0fa3c2] text-white ring-[#0fa3c2] hover:bg-white hover:text-[#07222e]">Probar el bot</OpenChatButton>
-              <a className="ren-btn bg-transparent text-white ring-white/30 hover:ring-white" href={ADMIN_DEMO_URL} target="_blank" rel="noreferrer">Abrir backoffice →</a>
+      <div className="sec" id="demo" style={{ paddingTop: 0 }} data-screen-label="CTA final">
+        <div className="wrap">
+          <div className="dark cta">
+            <div className="kick">Demo completa</div>
+            <h2 className="h2" style={{ fontSize: 'clamp(34px,4vw,52px)' }}>Página comercial, bot operativo<br />y backoffice. Todo conectado.</h2>
+            <p className="lead dim" style={{ margin: '0 auto', maxWidth: '52ch' }}>Enseña el flujo completo en una sola sesión: el prospecto pregunta y el lead llega listo para cotizar.</p>
+            <div className="fx ac jc gap12" style={{ marginTop: 34 }}>
+              <OpenChatButton className="btn btnw">Probar el bot</OpenChatButton>
+              <a className="btn" style={{ borderColor: 'rgba(255,255,255,.3)' }} href={ADMIN_URL} target="_blank" rel="noopener noreferrer">Abrir backoffice →</a>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
-      <footer className="border-t border-[#07222e]/15 pb-28 pt-8 text-sm text-[#07222e]/60">
-        <div className="ren-wrap flex flex-wrap items-center justify-between gap-4"><b className="text-[#07222e]">{brand}</b><span>Textos y precios de demostración. En producción se usan datos reales del cliente.</span></div>
-      </footer>
+      <div className="foot" data-screen-label="Footer">
+        <div className="wrap fx ac jb gap16">
+          <span className="fx ac gap8"><Drop size={16} /><b>{brand}</b></span>
+          <span className="demo-only">Textos y precios de demostración. En producción se usan cobertura, productos y garantías reales del cliente.</span>
+        </div>
+      </div>
 
-      <ChatWidget />
-    </main>
+      <ChatLauncher />
+    </>
   );
 }
