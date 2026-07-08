@@ -357,7 +357,7 @@ export default function AdminPage() {
             </div>
             <div className="pane">
               <div className="phead">Así se ve la cajita en tu página</div>
-              <div className="prevb"><div style={{ width: 340, height: 480 }}><WidgetPreview /></div></div>
+              <div className="prevb"><div style={{ width: 'min(340px, 100%)', height: 480, maxWidth: '100%' }}><WidgetPreview /></div></div>
             </div>
           </div>
         </>

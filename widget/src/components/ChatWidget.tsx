@@ -35,7 +35,7 @@ function Drop({ size }: { size: number }) {
  * Caja del bot (idéntica a prototypes/widget-bot.dc.html) conectada al backend real.
  * `open` la controla el contenedor (landing o /embed). No renderiza burbuja propia.
  */
-export function ChatWidget({ open = true, embed = false }: { open?: boolean; embed?: boolean } = {}) {
+export function ChatWidget({ open = true, embed = false, onClose }: { open?: boolean; embed?: boolean; onClose?: () => void } = {}) {
   const [publicId, setPublicId] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [draft, setDraft] = useState('');
@@ -160,6 +160,7 @@ export function ChatWidget({ open = true, embed = false }: { open?: boolean; emb
   return (
     <div className="wbx" data-screen-label="Cajita del bot">
       <div className="wbh">
+        {onClose && <button className="wclose" onClick={onClose} aria-label="Cerrar chat" type="button">✕</button>}
         <div className="wbt">
           <span className="wlogo"><Drop size={20} /></span>
           <div>

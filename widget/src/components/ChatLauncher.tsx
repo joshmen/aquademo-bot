@@ -20,7 +20,7 @@ export function ChatLauncher() {
   return (
     <>
       <div className={open ? 'wpanel won' : 'wpanel'} data-screen-label="Cajita del bot">
-        <ChatWidget open={open} />
+        <ChatWidget open={open} onClose={() => setOpen(false)} />
       </div>
       <div className="bot" data-screen-label="Widget bot" onClick={() => setOpen((v) => !v)}>
         <div className="bic">

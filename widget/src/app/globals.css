@@ -132,7 +132,9 @@ a{color:var(--acc);text-decoration:none}a:hover{color:#07222E}
 
 /* ============ Caja del bot (widget-bot) ============ */
 .wbx{width:100%;height:100%;display:flex;flex-direction:column;background:#F6FAFA;border:1px solid rgba(7,34,46,.14);border-radius:18px;overflow:hidden;font-family:'Instrument Sans',system-ui,sans-serif;color:#07222E;box-shadow:0 24px 70px -24px rgba(7,34,46,.4)}
-.wbh{background:#fff;border-bottom:1px solid rgba(7,34,46,.12);padding:14px 16px 12px;flex:none}
+.wbh{position:relative;background:#fff;border-bottom:1px solid rgba(7,34,46,.12);padding:14px 16px 12px;flex:none}
+.wclose{display:none;position:absolute;top:10px;right:12px;z-index:2;width:34px;height:34px;align-items:center;justify-content:center;border-radius:9px;background:#F6FAFA;border:1px solid rgba(7,34,46,.12);color:#07222E;font-size:14px;line-height:1;cursor:pointer}
+.wclose:hover{background:#fff;border-color:#07222E}
 .wbt{display:flex;gap:10px;align-items:center}
 .wlogo{width:40px;height:40px;border-radius:10px;background:var(--acc,#0FA3C2);display:flex;align-items:center;justify-content:center;flex:none}
 .wkick{font:600 9px/1 'Spline Sans Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:rgba(7,34,46,.55)}
@@ -170,5 +172,62 @@ a{color:var(--acc);text-decoration:none}a:hover{color:#07222E}
 .wsend{width:40px;height:40px;flex:none;border:0;border-radius:9px;background:#07222E;color:#fff;font-size:16px;cursor:pointer}
 .wsend:hover{background:var(--acc,#0FA3C2)}
 .wsend:disabled{opacity:.4;cursor:default}
+
+/* ============ Responsive / móvil ============ */
+img,video{max-width:100%}
+
+@media (max-width:768px){
+  html,body{overflow-x:hidden}
+  .wrap{padding:0 20px}
+  .sec{padding:64px 0}
+  /* Nav compacto: se conservan logo + CTA; los anclajes se ocultan en móvil */
+  .nav .nin>div.fx{display:none}
+  .nin{height:58px}
+  .btns{padding:12px 18px;font-size:14px}
+  .hero{padding:76px 0 60px}
+  /* CTAs del hero apilan y llenan el ancho, con altura tocable */
+  .hero .fx.ac.gap12{flex-wrap:wrap}
+  .hero .fx.ac.gap12>.btn{flex:1 1 44%;justify-content:center}
+  /* Cabecera de catálogo apila (título + botón) */
+  .shead{flex-direction:column;align-items:flex-start;gap:16px}
+  .cta{padding:44px 22px}
+  .cta .fx{flex-wrap:wrap}
+  .cta .btn{flex:1 1 44%;justify-content:center}
+  .foot .wrap{flex-direction:column;align-items:flex-start;gap:10px}
+  .dbin{flex-wrap:wrap;gap:6px 12px}
+  .prow{padding:22px 0}
+}
+
+@media (max-width:600px){
+  .lead{font-size:16px}
+  .sec{padding:56px 0}
+  .pgrid,.tgrid,.cgrid,.fgrid{grid-template-columns:1fr}
+  .stats{flex-wrap:wrap;margin-top:36px}
+  .stat{flex:1 1 40%;min-width:130px;padding:16px 0 0;border-left:0}
+  .band{gap:10px 18px;padding:20px}
+  .hero .fx.ac.gap12>.btn{flex:1 1 100%}
+}
+
+/* Panel del bot casi a pantalla completa en móvil, con safe-area y dvh/svh
+   para el teclado. El body hace scroll interno; el input queda siempre visible. */
+@media (max-width:600px){
+  .wpanel{
+    left:0;right:0;top:auto;bottom:0;
+    width:100%;
+    height:100vh;
+    height:100dvh;
+    max-height:100dvh;
+    transform:translateY(100%);
+  }
+  .wpanel.won{transform:none}
+  .wbx{border-radius:0;box-shadow:none}
+  .wbh{padding-top:calc(14px + env(safe-area-inset-top))}
+  .wfoot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  .wclose{display:flex;top:calc(10px + env(safe-area-inset-top))}
+  .wcin{font-size:16px}            /* evita el zoom automático de iOS al enfocar */
+  .wsend{width:44px;height:44px}
+  .wchip{padding:9px 12px}
+  .bot{right:16px;bottom:calc(16px + env(safe-area-inset-bottom))}
+}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none !important;transition:none !important;scroll-behavior:auto !important}}
