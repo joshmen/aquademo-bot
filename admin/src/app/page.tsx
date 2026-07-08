@@ -78,7 +78,7 @@ export default function AdminPage() {
             </nav>
             <a className="uchip" href="/" style={{ color: 'rgba(255,255,255,.7)' }}>← Landing</a>
             <span className="uchip"><span className="gdot"></span>Bot activo</span>
-            <span className="uav">CA</span>
+            <span className="uav">AQ</span>
           </div>
         </div>
         <div className="hdr">
