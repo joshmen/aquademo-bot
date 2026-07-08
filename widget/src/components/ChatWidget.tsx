@@ -11,12 +11,7 @@ import {
   type ReceiveSubscription,
 } from '@/lib/chatClient';
 
-const INK = '#111111';
-const BLUE = '#0755B8';
-const AQUA = '#12BFD1';
-const CREAM = '#FAF9F6';
-const OAT = '#DED8CF';
-const LOGO_SRC = '/demo-assets/chat-logo-nano.png';
+const LOGO_SRC = '/demo-assets/renovacion/extra/chat-logo.png';
 
 type Role = 'visitor' | 'bot' | 'agent' | 'system';
 interface Msg {
