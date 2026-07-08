@@ -32,11 +32,34 @@ body {
   text-wrap: balance;
 }
 
+.section-kicker {
+  color: var(--aqua-blue);
+  font-size: .76rem;
+  font-weight: 950;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+
 .retail-button {
   letter-spacing: 0.22em;
   text-transform: uppercase;
   border-radius: 0.35rem;
+  transition: transform .22s ease, box-shadow .22s ease, background-color .22s ease, color .22s ease;
 }
+.retail-button:hover { transform: translateY(-2px); }
+
+.lift-card,
+.product-card {
+  transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s ease, border-color .28s ease, background-color .28s ease;
+  box-shadow: 0 12px 28px rgba(7, 85, 184, .06);
+}
+.lift-card:hover,
+.product-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 28px 70px rgba(7, 85, 184, .15);
+}
+.product-card button { transition: background-color .22s ease, color .22s ease, transform .22s ease; }
+.product-card:hover button { transform: translateY(-1px); }
 
 @keyframes heroKenBurns {
   0%, 100% { transform: scale(1.02) translate3d(0, 0, 0); }
@@ -53,14 +76,9 @@ body {
   50% { transform: translateY(-18px) translateX(10px) rotate(8deg); opacity: .95; }
 }
 
-@keyframes shineSweep {
-  0% { transform: translateX(-140%) skewX(-16deg); }
-  100% { transform: translateX(180%) skewX(-16deg); }
-}
-
 @keyframes softPulse {
-  0%, 100% { box-shadow: 0 20px 70px rgba(7, 85, 184, .20); }
-  50% { box-shadow: 0 28px 90px rgba(18, 191, 209, .34); }
+  0%, 100% { box-shadow: 0 20px 70px rgba(7, 85, 184, .16); }
+  50% { box-shadow: 0 30px 88px rgba(18, 191, 209, .20); }
 }
 
 .animate-hero-video { animation: heroKenBurns 18s ease-in-out infinite; }
@@ -69,19 +87,8 @@ body {
 .reveal-delay-2 { animation-delay: .24s; }
 .reveal-delay-3 { animation-delay: .36s; }
 .water-drop { animation: waterDrift 6s ease-in-out infinite; }
-.shine-card { position: relative; overflow: hidden; }
-.shine-card::after {
-  content: "";
-  position: absolute;
-  inset: -40% auto -40% 0;
-  width: 36%;
-  background: rgba(255,255,255,.28);
-  transform: translateX(-140%) skewX(-16deg);
-  animation: shineSweep 7s ease-in-out infinite;
-  pointer-events: none;
-}
 .pulse-premium { animation: softPulse 4s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; transition: none !important; }
 }

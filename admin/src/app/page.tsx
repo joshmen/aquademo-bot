@@ -177,32 +177,32 @@ export default function AdminPage() {
 
   if (!token) {
     return <main className="login"><form className="card" onSubmit={login}>
-      <div className="brand"><div className="logo">CS</div><div className="brandText"><strong>Chatbot Suite</strong><span>Admin standalone</span></div></div>
+      <div className="brand"><div className="logo">AQ</div><div className="brandText"><strong>AquaOps</strong><span>Backoffice demo</span></div></div>
       <h1>Inicia sesión</h1>
-      <p className="muted">Acceso temporal para revisar conversaciones y handoffs.</p>
+      <p className="muted">Acceso temporal para revisar leads, conversaciones y handoffs.</p>
       {loginError && <p className="error">{loginError}</p>}
       <label className="field">Email<input value={email} onChange={(e) => setEmail(e.target.value)} /></label>
       <label className="field">Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
       <button className="btn primary" type="submit">Entrar</button>
-      <p className="loginHint">Usa las credenciales temporales del túnel. La UI visual está alineada a la referencia fintech tipo Quicken.</p>
+      <p className="loginHint">Demo operativa: conversa desde el panel y verifica el mensaje en el widget del visitante.</p>
     </form></main>;
   }
 
   return <main className="app">
     <aside className="side">
-      <div className="brand"><div className="logo">CS</div><div className="brandText"><strong>Chatbot Suite</strong><span>Operations</span></div></div>
+      <div className="brand"><div className="logo">AQ</div><div className="brandText"><strong>AquaOps</strong><span>Lead operations</span></div></div>
       <nav className="sideNav">
         <button className="sideLink active"><span className="sideDot" />Inbox</button>
         <button className="sideLink"><span className="sideDot" />Leads</button>
-        <button className="sideLink"><span className="sideDot" />Knowledge base</button>
+        <button className="sideLink"><span className="sideDot" />Productos</button>
         <button className="sideLink"><span className="sideDot" />Settings</button>
       </nav>
-      <div className="sideFooter">Túnel temporal activo. Mantén credenciales privadas y apágalo cuando termines de revisar.</div>
+      <div className="sideFooter">Túnel temporal activo. Responde como asesor y el visitante lo recibe por stream + polling fallback.</div>
     </aside>
 
     <section className="main">
       <header className="topbar">
-        <div><div className="crumb">Admin / Inbox</div><h1>Bandeja de agente</h1></div>
+        <div><div className="crumb">AquaOps / Inbox</div><h1>Bandeja de cotizaciones</h1></div>
         <div className="topActions"><span className="status">{status}</span><button className="btn" onClick={() => { localStorage.removeItem('chatbot-admin-token'); setToken(null); }}>Salir</button></div>
       </header>
 
@@ -211,7 +211,7 @@ export default function AdminPage() {
           <div className="kpi"><span>Conversaciones hoy</span><strong>{list?.kpis?.hoy ?? '—'}</strong></div>
           <div className="kpi"><span>Esperan agente</span><strong>{list?.kpis?.esperan ?? '—'}</strong></div>
           <div className="kpi"><span>Activas</span><strong>{list?.kpis?.activas ?? '—'}</strong></div>
-          <div className="kpi"><span>Resueltas por bot</span><strong>{list?.kpis?.resueltasBotPct ?? '—'}%</strong></div>
+          <div className="kpi"><span>Resueltas bot</span><strong>{list?.kpis?.resueltasBotPct ?? '—'}%</strong></div>
         </div>
 
         <section className="workspace">
