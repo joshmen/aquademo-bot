@@ -74,6 +74,12 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
   }, [open, embed]);
 
   useEffect(() => {
+    const openChat = () => setOpen(true);
+    window.addEventListener('aquademo:open-chat', openChat);
+    return () => window.removeEventListener('aquademo:open-chat', openChat);
+  }, []);
+
+  useEffect(() => {
     if (!open || publicId) return;
     let alive = true;
     startConversation()

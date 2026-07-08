@@ -1,4 +1,5 @@
 import { ChatWidget } from '@/components/ChatWidget';
+import { OpenChatButton } from '@/components/OpenChatButton';
 import { ADMIN_DEMO_URL, SiteHeader } from '@/components/SiteHeader';
 
 const brand = 'AquaDemo';
@@ -136,7 +137,7 @@ export default function Home() {
               <div className="ren-kick">Catálogo para cotizar</div>
               <h2 className="ren-h2 mt-4">Más productos en pantalla.<br />Más caminos al bot.</h2>
             </div>
-            <a className="ren-btn bg-transparent text-[#07222e] ring-[#07222e]/15 hover:ring-[#07222e]" href="#chat-lead">Probar flujo</a>
+            <OpenChatButton className="ren-btn bg-transparent text-[#07222e] ring-[#07222e]/15 hover:ring-[#07222e]">Probar flujo</OpenChatButton>
           </div>
           <div className="mt-12 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {products.map((product) => (
@@ -148,7 +149,7 @@ export default function Home() {
                 <h3 className="mt-4 text-[19px] font-bold tracking-tight">{product.name}</h3>
                 <div className="font-display text-2xl font-black tracking-tight text-current">{product.price}<span className="text-sm font-medium opacity-55">{product.suffix}</span></div>
                 <p className="min-h-[112px] text-sm leading-6 opacity-70">{product.copy}</p>
-                <a href="#chat-lead" className="mt-auto text-sm font-bold text-current hover:text-[#0fa3c2]">Cotizar con bot →</a>
+                <OpenChatButton className="mt-auto text-left text-sm font-bold text-current hover:text-[#0fa3c2]">Cotizar con bot →</OpenChatButton>
               </article>
             ))}
           </div>
@@ -262,7 +263,7 @@ export default function Home() {
             <h2 className="ren-h2 mx-auto mt-4 max-w-4xl text-[#ecf6f8]">Página comercial, bot operativo<br />y backoffice. Todo conectado.</h2>
             <p className="ren-lead mx-auto mt-4 text-[#ecf6f8]/65">Enseña el flujo completo en una sola sesión: el prospecto pregunta y el lead llega listo para cotizar.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <a className="ren-btn bg-[#0fa3c2] text-white ring-[#0fa3c2] hover:bg-white hover:text-[#07222e]" href="#top">Probar el bot</a>
+              <OpenChatButton className="ren-btn bg-[#0fa3c2] text-white ring-[#0fa3c2] hover:bg-white hover:text-[#07222e]">Probar el bot</OpenChatButton>
               <a className="ren-btn bg-transparent text-white ring-white/30 hover:ring-white" href={ADMIN_DEMO_URL} target="_blank" rel="noreferrer">Abrir backoffice →</a>
             </div>
           </div>
