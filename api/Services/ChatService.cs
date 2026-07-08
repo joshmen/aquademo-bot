@@ -132,6 +132,7 @@ public class ChatService
 
         // Redaccion de PII en la SALIDA (el bot nunca emite/persiste correo/telefono/RFC/etc.).
         answer = PiiRedactor.Redact(answer);
+        answer = SanitizeDemoScope(answer);
 
         // Emitir la respuesta ya moderada en trozos (efecto de escritura).
         foreach (var part in ChunkForTyping(answer))
@@ -302,6 +303,15 @@ public class ChatService
 
     private static string Truncate(string s, int max)
         => string.IsNullOrEmpty(s) || s.Length <= max ? s : s[..max].TrimEnd() + "...";
+
+    private static string SanitizeDemoScope(string answer)
+    {
+        if (string.IsNullOrWhiteSpace(answer)) return answer;
+        var banned = new[] { "handy", "cfdi", "erp", "cobranza", "rutas" };
+        return banned.Any(term => answer.Contains(term, StringComparison.OrdinalIgnoreCase))
+            ? "Ese tema no corresponde a esta demo de purificadores de agua. Te puedo ayudar con equipos, instalación, mantenimiento, rangos de precio o pasar tu solicitud a un asesor."
+            : answer;
+    }
 
     private class KbHitRow
     {

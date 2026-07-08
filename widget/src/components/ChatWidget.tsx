@@ -33,20 +33,6 @@ const suggestedPrompts = [
   'Tengo negocio/oficina',
 ];
 
-function makeLocalDemoReply(text: string): string | null {
-  const t = text.toLowerCase();
-  if (t.includes('cotiz') || t.includes('precio') || t.includes('casa')) {
-    return 'Perfecto. Para cotizar rápido necesito 3 datos: si es para casa, oficina o negocio; tu zona; y si buscas dejar de comprar garrafones o mejorar la calidad del agua. Con eso el asesor recibe el lead listo para cerrar.';
-  }
-  if (t.includes('instal')) {
-    return 'La instalación se agenda con técnico. El agente confirma zona, tipo de equipo y horario tentativo; después el asesor lo ve en el backoffice y confirma la visita.';
-  }
-  if (t.includes('negocio') || t.includes('oficina')) {
-    return 'Para negocio u oficina conviene preguntar consumo aproximado, número de personas y si requieren mantenimiento recurrente. El sistema guarda esas respuestas para que el equipo cotice sin volver a preguntar todo.';
-  }
-  return null;
-}
-
 function RoleAvatar({ role }: { role: Role }) {
   if (role === 'visitor') return null;
   if (role === 'agent') {
@@ -124,18 +110,6 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
     if (!text || !publicId || sending) return;
     setDraft('');
     setMsgs((m) => [...m, { id: nextId(), role: 'visitor', text }]);
-
-    const localReply = makeLocalDemoReply(text);
-    if (localReply) {
-      setSending(true);
-      const botId = nextId();
-      setMsgs((m) => [...m, { id: botId, role: 'bot', text: '' }]);
-      window.setTimeout(() => {
-        setMsgs((m) => m.map((x) => (x.id === botId ? { ...x, text: localReply } : x)));
-        setSending(false);
-      }, 360);
-      return;
-    }
 
     setSending(true);
     const botId = nextId();

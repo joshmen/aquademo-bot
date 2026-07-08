@@ -40,6 +40,8 @@ services:
       SENDGRID_FROM_EMAIL: "${SENDGRID_FROM_EMAIL:-no-reply@example.com}"
       RECAPTCHA_SECRET_KEY: "${RECAPTCHA_SECRET_KEY:-}"
       SEED_KB: "${SEED_KB:-true}"
+      KB_SEED_FILE: "${KB_SEED_FILE:-kb/water-demo-kb.json}"
+      KB_REPLACE: "${KB_REPLACE:-true}"
       RUN_MIGRATIONS: "true"
     ports:
       - "127.0.0.1:1054:1054"

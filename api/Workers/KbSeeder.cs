@@ -1,6 +1,8 @@
 using System.Text.Json;
+using HandySuites.Chatbot.Api.Data;
 using HandySuites.Chatbot.Api.Dtos;
 using HandySuites.Chatbot.Api.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace HandySuites.Chatbot.Api.Workers;
 
@@ -27,7 +29,10 @@ public class KbSeeder : BackgroundService
         if (string.Equals(Environment.GetEnvironmentVariable("SEED_KB"), "false", StringComparison.OrdinalIgnoreCase))
             return;
 
-        var path = Path.Combine(_env.ContentRootPath, "kb", "handy-kb.json");
+        var seedFile = Environment.GetEnvironmentVariable("KB_SEED_FILE");
+        var path = string.IsNullOrWhiteSpace(seedFile)
+            ? Path.Combine(_env.ContentRootPath, "kb", "handy-kb.json")
+            : (Path.IsPathRooted(seedFile) ? seedFile : Path.Combine(_env.ContentRootPath, seedFile));
         if (!File.Exists(path))
         {
             _log.LogInformation("KB seed: no se encontro {Path}; se omite.", path);
@@ -47,6 +52,24 @@ public class KbSeeder : BackgroundService
             using var scope = _scopeFactory.CreateScope();
             var ingest = scope.ServiceProvider.GetRequiredService<KbIngestService>();
             var result = await ingest.IngestAsync(req.Documents, stoppingToken);
+
+            if (string.Equals(Environment.GetEnvironmentVariable("KB_REPLACE"), "true", StringComparison.OrdinalIgnoreCase))
+            {
+                var activeSlugs = req.Documents.Select(d => d.Slug).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var db = scope.ServiceProvider.GetRequiredService<ChatDbContext>();
+                var staleDocs = await db.KbDocuments
+                    .Where(d => d.Activo && !activeSlugs.Contains(d.Slug))
+                    .ToListAsync(stoppingToken);
+                foreach (var doc in staleDocs)
+                {
+                    doc.Activo = false;
+                    doc.ActualizadoEn = DateTime.UtcNow;
+                }
+                if (staleDocs.Count > 0)
+                    await db.SaveChangesAsync(stoppingToken);
+                _log.LogInformation("KB replace: desactivados {Count} documentos fuera de {Path}", staleDocs.Count, path);
+            }
+
             _log.LogInformation("KB seed: docs={Docs} chunks={Chunks} skipped={Skipped}",
                 result.Documents, result.Chunks, result.Skipped);
         }
