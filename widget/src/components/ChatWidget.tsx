@@ -7,6 +7,7 @@ import {
   subscribeReceive,
   fetchIncomingMessages,
   requestHandoff,
+  ChatHttpError,
   type ReceiveEvent,
   type ReceiveSubscription,
 } from '@/lib/chatClient';
@@ -86,16 +87,36 @@ export function ChatWidget({ open = true, embed = false }: { open?: boolean; emb
   }, [open, publicId]);
 
   // Suscripción a mensajes entrantes (SSE) + polling de respaldo.
+  // El polling es poco agresivo (12s) y aplica backoff exponencial ante 429 para no
+  // disparar el rate limit del backend. Los errores de polling nunca se muestran como fallo del bot.
   useEffect(() => {
     if (!publicId) return;
     const sub = subscribeReceive(publicId, handleIncoming);
     subRef.current = sub;
-    const poll = window.setInterval(() => {
-      fetchIncomingMessages(publicId, lastIncomingIdRef.current)
-        .then((events) => events.forEach(handleIncoming))
-        .catch(() => {});
-    }, 3000);
-    return () => { window.clearInterval(poll); sub.close(); subRef.current = null; };
+
+    const BASE_DELAY = 12000;
+    const MAX_DELAY = 60000;
+    let delay = BASE_DELAY;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const tick = async () => {
+      try {
+        const events = await fetchIncomingMessages(publicId, lastIncomingIdRef.current);
+        events.forEach(handleIncoming);
+        delay = BASE_DELAY; // éxito: vuelve al ritmo normal
+      } catch (err) {
+        // Rate limit: espacia el polling (backoff). Otros errores: se ignoran en silencio.
+        if (err instanceof ChatHttpError && err.status === 429) {
+          delay = Math.min(delay * 2, MAX_DELAY);
+        }
+      } finally {
+        if (!stopped) timer = setTimeout(tick, delay);
+      }
+    };
+    timer = setTimeout(tick, delay);
+
+    return () => { stopped = true; if (timer) clearTimeout(timer); sub.close(); subRef.current = null; };
   }, [publicId, handleIncoming]);
 
   useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight; }, [msgs, sending]);
@@ -111,8 +132,12 @@ export function ChatWidget({ open = true, embed = false }: { open?: boolean; emb
     await sendMessage(publicId, text, {
       onToken: (delta) => setMsgs((m) => m.map((x) => (x.id === botId ? { ...x, text: x.text + delta } : x))),
       onDone: () => setSending(false),
-      onError: () => {
-        setMsgs((m) => m.map((x) => (x.id === botId ? { ...x, text: 'No se pudo responder. Intenta de nuevo.' } : x)));
+      onError: (err) => {
+        const rateLimited = err instanceof ChatHttpError && err.status === 429;
+        const text = rateLimited
+          ? 'Estoy recibiendo muchos mensajes seguidos. Espera unos segundos e intenta otra vez.'
+          : 'Tuve un problema temporal. Puedo pasarte con un asesor o intenta de nuevo en unos segundos.';
+        setMsgs((m) => m.map((x) => (x.id === botId ? { ...x, text } : x)));
         setSending(false);
       },
     });

@@ -20,25 +20,11 @@ const LANDING_URL = (process.env.NEXT_PUBLIC_LANDING_URL || 'http://localhost:10
 const TABS: { key: InboxTab; label: string }[] = [{ key: 'waiting', label: 'Esperan agente' }, { key: 'active', label: 'Activas' }, { key: 'all', label: 'Todas' }, { key: 'closed', label: 'Cerradas' }];
 const NAV: { key: AdminPageKey; label: string }[] = [{ key: 'inbox', label: 'Bandeja' }, { key: 'leads', label: 'Leads' }, { key: 'kb', label: 'Base de conocimiento' }, { key: 'channels', label: 'Canales' }];
 
-const LEADS = [
-  { name: 'María G.', tel: '667 512 4821', tipo: 'Casa', interes: 'Dejar garrafones', sug: 'Bajo tarja / ósmosis', ch: 'Web', bcls: 'warn', blbl: 'Caliente', time: 'hace 2 min' },
-  { name: 'Daniel R.', tel: '667 208 1177', tipo: 'Negocio', interes: 'Plan oficina', sug: 'Plan por consumo', ch: 'Facebook', bcls: 'infb', blbl: 'En seguimiento', time: 'hace 18 min' },
-  { name: 'Laura M.', tel: 'sin teléfono aún', tipo: 'Consultorio', interes: 'Mantenimiento', sug: 'Servicio $850–$1,800', ch: 'Instagram', bcls: 'infb', blbl: 'Calificando', time: 'hace 31 min' },
-  { name: 'Roberto S.', tel: '667 981 2044', tipo: 'Casa', interes: 'Ósmosis inversa', sug: 'Ósmosis $9,400', ch: 'Web', bcls: 'okb', blbl: 'Cotizado', time: 'ayer' },
-  { name: 'Carmen V.', tel: '667 445 8810', tipo: 'Oficina', interes: 'Dejar garrafones', sug: '5 etapas + plan', ch: 'Web', bcls: 'warn', blbl: 'Caliente', time: 'ayer' },
-  { name: 'Visitante #148', tel: 'sin contacto', tipo: '—', interes: 'Precio ósmosis', sug: '—', ch: 'Web', bcls: 'mutb', blbl: 'Frío', time: 'ayer' },
-];
-
-const KB = [
-  { title: 'Identidad y alcance del asistente', cat: 'system', upd: 'hace 2 h', meta: '2 fragmentos · actualizado hace 2 h', body: 'AquaDemo es una demo white-label para negocios de venta, instalación y mantenimiento de purificadores de agua. El asistente atiende prospectos de casa, oficina o negocio; explica opciones, califica la necesidad, captura datos para cotización y ofrece pasar con un asesor humano.\n\nNo debe mencionar marcas o temas ajenos al negocio. Si el usuario se sale del tema, redirige con amabilidad a cotización, instalación, mantenimiento o asesor.' },
-  { title: 'Equipos y productos principales', cat: 'product', upd: 'hace 2 h', meta: '5 fragmentos · actualizado hace 2 h', body: '1. Purificador 5 etapas: recomendado para casa u oficina pequeña. Filtra sedimentos, olores y sabores.\n2. Ósmosis inversa: mayor filtración; lo común para dejar de comprar garrafones.\n3. Agua alcalina: opción adicional con perfil alcalino.\n4. Luz ultravioleta UV: capa extra de seguridad microbiológica.\n5. Mantenimiento y cambio de filtros: servicio recurrente.\n\nRecomendar según uso (casa/oficina/negocio), personas, consumo, zona y si busca compra, instalación, mantenimiento o reemplazo.' },
-  { title: 'Rangos de precio y cotización', cat: 'pricing', upd: 'hace 5 h', meta: '6 fragmentos · actualizado hace 5 h', body: 'Rangos demo en MXN (el asesor confirma el precio final):\n\n· 5 etapas casa/oficina: $4,900–$7,900 instalado\n· Ósmosis inversa residencial: $7,900–$12,900 instalado\n· Complemento alcalino o UV: +$2,500–$5,500\n· Mantenimiento / cambio de filtros: $900–$1,800 por servicio\n· Negocio u oficina: se cotiza por personas y consumo\n\nRespuesta recomendada: dar rango, aclarar que el asesor confirma, y pedir tipo de lugar, zona, consumo y teléfono.' },
-  { title: 'Instalación y agenda', cat: 'service', upd: 'ayer', meta: '3 fragmentos · actualizado ayer', body: 'La instalación la realiza un técnico capacitado. Para agendar: nombre, teléfono, zona, tipo de lugar, equipo de interés y horario preferido.\n\nLa visita incluye revisión del punto de instalación, espacio, toma de agua y presión. Si el prospecto dice "quiero agendar", "me interesa" o comparte teléfono, confirmar interés y pasar la solicitud a un asesor.' },
-  { title: 'Pagos, garantía y confianza', cat: 'faq', upd: 'ayer', meta: '3 fragmentos · actualizado ayer', body: 'Pago demo: tarjeta, transferencia y efectivo contra confirmación del asesor.\n\nGarantía demo: contra defectos de fabricación; la instalación puede tener garantía limitada de mano de obra. Periodo y condiciones se confirman en la cotización.\n\nTransmitir confianza sin inventar certificados: técnicos capacitados, equipos con estándares de calidad y respaldo por garantía.' },
-  { title: 'Mantenimiento y cambio de filtros', cat: 'service', upd: 'hace 3 días', meta: '4 fragmentos · actualizado hace 3 días', body: 'Regla general demo:\n\n· Prefiltros / sedimentos / carbón: cada 6–12 meses\n· Membrana de ósmosis inversa: 18–36 meses\n· Lámpara UV: alrededor de 12 meses\n\nRecomendar revisión con técnico si hay bajo flujo, mal sabor, olor o fuga. Para cotizar mantenimiento: tipo de equipo, última fecha de servicio, zona y teléfono.' },
-  { title: 'Flujo de conversación y captura de lead', cat: 'sales', upd: 'hace 3 días', meta: '4 fragmentos · actualizado hace 3 días', body: 'Objetivo: convertir la conversación en una solicitud lista para cotizar, con preguntas cortas, una a la vez.\n\nDatos a capturar:\n1. Tipo de lugar (casa, oficina o negocio)\n2. Necesidad (compra, instalación, mantenimiento)\n3. Zona o ciudad\n4. Personas o consumo aproximado\n5. Nombre y teléfono\n6. Horario preferido\n\nCon información suficiente: resumir el lead y ofrecer asesor.' },
-  { title: 'Reglas, límites y handoff', cat: 'policy', upd: 'hace 1 sem', meta: '3 fragmentos · actualizado hace 1 semana', body: 'No prometer diagnósticos de salud ni potabilidad absoluta sin análisis. No inventar disponibilidad, stock, promociones ni precios finales.\n\nPasar a asesor cuando: el usuario pide precio final, quiere comprar o agendar, deja teléfono, pregunta por garantía exacta, requiere análisis técnico o muestra molestia.' },
-];
+type LeadItem = { id: number; conversationId: number | null; name: string | null; email: string | null; phone: string | null; company: string | null; companySize: string | null; message: string | null; intent: string | null; reason: string | null; source: string | null; consent: boolean; creadoEn: string; actualizadoEn: string | null; channel: string | null; status: string | null; originPage: string | null; };
+type LeadKpis = { total: number; conContacto: number; conConsentimiento: number; hoy: number; semana: number };
+type LeadListResponse = { items: LeadItem[]; kpis: LeadKpis };
+type KbDoc = { id: number; slug: string; title: string; category: string | null; content: string; activo: boolean; chunkCount: number; creadoEn: string; actualizadoEn: string | null };
+type KbListResponse = { items: KbDoc[]; total: number; activos: number; chunks: number };
 
 const STATUS: Record<InboxStatus, { lbl: string; c: string }> = {
   waiting: { lbl: 'Espera asesor', c: 'warn' },
@@ -70,6 +56,8 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [kbSel, setKbSel] = useState(0);
   const [chOn, setChOn] = useState({ web: true, facebook: true, instagram: true });
+  const [leads, setLeads] = useState<LeadListResponse | null>(null);
+  const [kb, setKb] = useState<KbListResponse | null>(null);
 
   const tokenRef = useRef<string | null>(null); tokenRef.current = token;
   const selectedRef = useRef<number | null>(null); selectedRef.current = selectedId;
@@ -78,7 +66,11 @@ export default function AdminPage() {
   useEffect(() => { const saved = window.localStorage.getItem('chatbot-admin-token'); if (saved) setToken(saved); }, []);
   const loadList = useCallback(async () => { if (!tokenRef.current) return; setList(await api<InboxListResponse>(`/agent/conversations?tab=${tab}`, tokenRef.current)); }, [tab]);
   const loadThread = useCallback(async (id: number) => { if (!tokenRef.current) return; setThread(await api<ThreadResponse>(`/agent/conversations/${id}`, tokenRef.current)); }, []);
+  const loadLeads = useCallback(async () => { if (!tokenRef.current) return; setLeads(await api<LeadListResponse>('/agent/leads', tokenRef.current)); }, []);
+  const loadKb = useCallback(async () => { if (!tokenRef.current) return; setKb(await api<KbListResponse>('/agent/kb-documents', tokenRef.current)); }, []);
   useEffect(() => { void loadList(); }, [loadList, token]);
+  useEffect(() => { if (page === 'leads') void loadLeads(); if (page === 'kb') void loadKb(); }, [page, loadLeads, loadKb, token]);
+  useEffect(() => { setKbSel(0); }, [kb]);
   useEffect(() => { if (selectedId) void loadThread(selectedId); else setThread(null); }, [selectedId, loadThread]);
   // Autoselecciona la primera conversación cuando no hay ninguna seleccionada.
   useEffect(() => { if (!selectedId && list && list.items.length > 0) setSelectedId(list.items[0].id); }, [list, selectedId]);
@@ -258,71 +250,94 @@ export default function AdminPage() {
             <div>
               <div className="kick">Plataforma · Leads</div>
               <h1 className="ttl">Leads</h1>
-              <p className="sub">Prospectos calificados por el bot, listos para cotizar. Clic en un lead abre su conversación.</p>
+              <p className="sub">Prospectos capturados por el bot en la conversación. Clic en un lead abre su conversación.</p>
             </div>
-            <button className="ghost">Exportar CSV</button>
+            <button className="ghost" onClick={() => void loadLeads()}>↻ Actualizar</button>
           </div>
           <div className="kpis">
-            <div className="kpi"><div className="kv">6</div><div className="kl">Esta semana</div></div>
-            <div className="kpi"><div className="kv">2</div><div className="kl">Calientes</div></div>
-            <div className="kpi"><div className="kv">2</div><div className="kl">En seguimiento</div></div>
-            <div className="kpi"><div className="kv">1</div><div className="kl">Cotizado</div></div>
+            <div className="kpi"><div className="kv">{leads?.kpis.total ?? '—'}</div><div className="kl">Total</div></div>
+            <div className="kpi"><div className="kv">{leads?.kpis.semana ?? '—'}</div><div className="kl">Esta semana</div></div>
+            <div className="kpi"><div className="kv">{leads?.kpis.conContacto ?? '—'}</div><div className="kl">Con contacto</div></div>
+            <div className="kpi"><div className="kv">{leads?.kpis.conConsentimiento ?? '—'}</div><div className="kl">Con consentimiento</div></div>
           </div>
           <div style={{ flex: 1, display: 'flex', padding: '14px 22px 18px', minHeight: 0 }}>
             <div className="pane" style={{ flex: 1 }}>
-              <div className="lgrid lhd2"><span>Lead</span><span>Tipo</span><span>Interés</span><span>Sugerido</span><span>Canal</span><span>Estado</span><span>Recibido</span></div>
+              <div className="lgrid lhd2"><span>Lead</span><span>Empresa</span><span>Interés</span><span>Mensaje</span><span>Canal</span><span>Estado</span><span>Recibido</span></div>
               <div className="list">
-                {LEADS.map((l) => (
-                  <div key={`${l.name}-${l.tel}`} className="lgrid">
-                    <div><div className="lname">{l.name}</div><div className="ltel">{l.tel}</div></div>
-                    <span className="lcell">{l.tipo}</span>
-                    <span className="lcell">{l.interes}</span>
-                    <span className="lcell">{l.sug}</span>
-                    <span className="chn" style={{ justifySelf: 'start' }}>{l.ch}</span>
-                    <span className={`bdg ${l.bcls}`} style={{ justifySelf: 'start' }}>{l.blbl}</span>
-                    <span className="ltel">{l.time}</span>
-                  </div>
-                ))}
+                {(leads?.items ?? []).map((l) => {
+                  const contact = l.phone || l.email;
+                  const hasContact = !!contact;
+                  return (
+                    <div key={l.id} className="lgrid" style={l.conversationId ? { cursor: 'pointer' } : undefined} onClick={() => { if (l.conversationId) { setSelectedId(l.conversationId); setPage('inbox'); } }}>
+                      <div><div className="lname">{l.name || (l.conversationId ? `Conversación #${l.conversationId}` : `Lead #${l.id}`)}</div><div className="ltel">{contact || 'sin contacto aún'}</div></div>
+                      <span className="lcell">{l.company || l.companySize || '—'}</span>
+                      <span className="lcell">{l.intent || l.reason || '—'}</span>
+                      <span className="lcell">{l.message || '—'}</span>
+                      <span className="chn" style={{ justifySelf: 'start' }}>{channelLabel(l.channel)}</span>
+                      <span className={`bdg ${hasContact ? 'okb' : 'mutb'}`} style={{ justifySelf: 'start' }}>{hasContact ? 'Con contacto' : 'Calificando'}</span>
+                      <span className="ltel">{relative(l.creadoEn)}</span>
+                    </div>
+                  );
+                })}
+                {leads && leads.items.length === 0 && <div className="cnote" style={{ borderTop: 0 }}>Aún no hay leads capturados.</div>}
               </div>
             </div>
           </div>
         </>
       )}
 
-      {page === 'kb' && (
+      {page === 'kb' && (() => {
+        const kbDocs = kb?.items ?? [];
+        const doc = kbDocs[kbSel] ?? kbDocs[0] ?? null;
+        return (
         <>
           <div className="hdr">
             <div>
               <div className="kick">Plataforma · Conocimiento</div>
               <h1 className="ttl">Base de conocimiento</h1>
-              <p className="sub">Lo que el bot sabe responder. 8 documentos · 42 fragmentos indexados · se actualiza sin tocar código.</p>
+              <p className="sub">Lo que el bot sabe responder. {kb?.total ?? 0} documentos · {kb?.chunks ?? 0} fragmentos indexados · se actualiza sin tocar código.</p>
             </div>
-            <button className="ghost">+ Agregar documento</button>
+            <button className="ghost" onClick={() => void loadKb()}>↻ Actualizar</button>
           </div>
           <div className="main" style={{ gridTemplateColumns: '340px 1fr' }}>
             <div className="pane">
               <div className="phead">Documentos</div>
               <div className="list">
-                {KB.map((d, i) => (
-                  <div key={d.title} className={i === kbSel ? 'kbrow sel' : 'kbrow'} onClick={() => setKbSel(i)}>
+                {kbDocs.map((d, i) => (
+                  <div key={d.id} className={i === kbSel ? 'kbrow sel' : 'kbrow'} onClick={() => setKbSel(i)}>
                     <div className="kbt">{d.title}</div>
-                    <div className="kbm"><span className="chn">{d.cat}</span><span className="bdg okb">Indexado</span><span className="ctime">{d.upd}</span></div>
+                    <div className="kbm">
+                      <span className="chn">{d.category || 'general'}</span>
+                      <span className={`bdg ${d.activo ? 'okb' : 'mutb'}`}>{d.activo ? 'Activo' : 'Inactivo'}</span>
+                      <span className={`bdg ${d.chunkCount > 0 ? 'okb' : 'warn'}`}>{d.chunkCount > 0 ? 'Indexado' : 'Sin indexar'}</span>
+                      <span className="ctime">{relative(d.actualizadoEn || d.creadoEn)}</span>
+                    </div>
                   </div>
                 ))}
+                {kb && kbDocs.length === 0 && <div className="cnote" style={{ borderTop: 0 }}>Aún no hay documentos en la base de conocimiento.</div>}
               </div>
             </div>
             <div className="pane">
               <div className="phead">Contenido</div>
-              <div className="kdoc">
-                <span className="chn">{KB[kbSel].cat}</span>
-                <h2 className="kttl">{KB[kbSel].title}</h2>
-                <div className="kbody">{KB[kbSel].body}</div>
-                <div className="kmeta"><span className="bdg okb">Indexado</span><span className="ltel">{KB[kbSel].meta}</span></div>
-              </div>
+              {doc ? (
+                <div className="kdoc">
+                  <span className="chn">{doc.category || 'general'}</span>
+                  <h2 className="kttl">{doc.title}</h2>
+                  <div className="kbody">{doc.content}</div>
+                  <div className="kmeta">
+                    <span className={`bdg ${doc.activo ? 'okb' : 'mutb'}`}>{doc.activo ? 'Activo' : 'Inactivo'}</span>
+                    <span className={`bdg ${doc.chunkCount > 0 ? 'okb' : 'warn'}`}>{doc.chunkCount > 0 ? 'Indexado' : 'Sin indexar'}</span>
+                    <span className="ltel">{doc.chunkCount} fragmentos · actualizado {relative(doc.actualizadoEn || doc.creadoEn)}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="cnote" style={{ margin: 'auto', border: 0 }}>Selecciona un documento para ver su contenido.</div>
+              )}
             </div>
           </div>
         </>
-      )}
+        );
+      })()}
 
       {page === 'channels' && (
         <>
@@ -336,8 +351,8 @@ export default function AdminPage() {
           <div className="chmain">
             <div className="chcol">
               <ChannelCard ic="‹/›" name="Widget web" desc="Instalado en la landing demo" on={chOn.web} onLbl="Activo" toggle={() => setChOn((s) => ({ ...s, web: !s.web }))} snip={'<scr' + 'ipt src="https://aquademo.mx/embed.js" async></scr' + 'ipt>'} />
-              <ChannelCard ic="FB" name="Facebook Messenger" desc="Página conectada: AquaDemo MX" on={chOn.facebook} onLbl="Conectado" toggle={() => setChOn((s) => ({ ...s, facebook: !s.facebook }))} />
-              <ChannelCard ic="IG" name="Instagram DM" desc="@aquademo.mx" on={chOn.instagram} onLbl="Conectado" toggle={() => setChOn((s) => ({ ...s, instagram: !s.instagram }))} />
+              <ChannelCard ic="FB" name="Facebook Messenger" desc="Configuración demo · conecta tu página cuando esté listo" on={chOn.facebook} onLbl="Demo" toggle={() => setChOn((s) => ({ ...s, facebook: !s.facebook }))} />
+              <ChannelCard ic="IG" name="Instagram DM" desc="Configuración demo · conecta tu cuenta cuando esté listo" on={chOn.instagram} onLbl="Demo" toggle={() => setChOn((s) => ({ ...s, instagram: !s.instagram }))} />
               <ChannelCard ic="WA" name="WhatsApp Business" desc="Se habilita con número verificado" fixed />
             </div>
             <div className="pane">

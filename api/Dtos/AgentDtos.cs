@@ -28,3 +28,22 @@ public record ThreadResponse(
 public record AgentSendRequest(string Message);
 
 public record BadgesResponse(int InboxWaiting);
+
+// ── Leads (lista real desde tabla leads + conversacion asociada) ──
+public record LeadListItem(
+    int Id, int? ConversationId, string? Name, string? Email, string? Phone, string? Company,
+    string? CompanySize, string? Message, string? Intent, string? Reason, string? Source, bool Consent,
+    DateTime CreadoEn, DateTime? ActualizadoEn,
+    string? Channel, string? Status, string? OriginPage);
+
+/// <summary>KPIs del header de Leads (todos reales).</summary>
+public record LeadKpis(int Total, int ConContacto, int ConConsentimiento, int Hoy, int Semana);
+
+public record LeadListResponse(List<LeadListItem> Items, LeadKpis Kpis);
+
+// ── Base de conocimiento (kb_documents + conteo de chunks desde kb_embeddings) ──
+public record KbDocumentItem(
+    int Id, string Slug, string Title, string? Category, string Content, bool Activo, int ChunkCount,
+    DateTime CreadoEn, DateTime? ActualizadoEn);
+
+public record KbListResponse(List<KbDocumentItem> Items, int Total, int Activos, int Chunks);

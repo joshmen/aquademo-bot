@@ -14,6 +14,9 @@ public class StreamStats
 {
     public int? PromptTokens { get; set; }
     public int? CompletionTokens { get; set; }
+
+    /// <summary>True si la llamada de chat fallo (HTTP != 2xx, timeout o excepcion de transporte).</summary>
+    public bool Failed { get; set; }
 }
 
 /// <summary>
@@ -118,6 +121,7 @@ public class OpenAiClient
         {
             // No volcar el body completo (puede llevar info operativa/sensible a logs centralizados).
             _log.LogError("OpenAI chat error {Code}", resp.StatusCode);
+            stats.Failed = true;
             yield break;
         }
 

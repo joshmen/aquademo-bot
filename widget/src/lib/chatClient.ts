@@ -21,6 +21,19 @@ function getBaseUrl(): string {
   return url.replace(/\/+$/, "");
 }
 
+/**
+ * Error HTTP del backend del chatbot con el status expuesto, para que la UI
+ * distinga rate-limit (429) de otros fallos y muestre un mensaje adecuado.
+ */
+export class ChatHttpError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ChatHttpError";
+    this.status = status;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Tipos
 // ---------------------------------------------------------------------------
@@ -216,7 +229,7 @@ export async function sendMessage(
     );
 
     if (!res.ok || !res.body) {
-      throw new Error(`Error al enviar mensaje (HTTP ${res.status})`);
+      throw new ChatHttpError(res.status, `Error al enviar mensaje (HTTP ${res.status})`);
     }
 
     const reader = res.body.getReader();
@@ -365,7 +378,7 @@ export function subscribeReceive(
 export async function fetchIncomingMessages(publicId: string, afterId?: number): Promise<ReceiveEvent[]> {
   const query = typeof afterId === "number" ? `?afterId=${encodeURIComponent(String(afterId))}` : "";
   const res = await fetch(`${getBaseUrl()}/public/conversations/${encodeURIComponent(publicId)}/messages${query}`);
-  if (!res.ok) throw new Error(`No se pudieron leer mensajes entrantes (HTTP ${res.status})`);
+  if (!res.ok) throw new ChatHttpError(res.status, `No se pudieron leer mensajes entrantes (HTTP ${res.status})`);
   const data = (await res.json()) as IncomingMessagesResponse;
   return Array.isArray(data.messages) ? data.messages : [];
 }
