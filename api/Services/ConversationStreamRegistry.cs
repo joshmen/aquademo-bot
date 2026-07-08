@@ -4,7 +4,7 @@ using System.Threading.Channels;
 namespace HandySuites.Chatbot.Api.Services;
 
 /// <summary>Evento empujado al canal SSE del visitante (lado widget).</summary>
-public record VisitorEvent(string Type, string? Text = null, double? Confidence = null, object? Sources = null);
+public record VisitorEvent(string Type, string? Text = null, double? Confidence = null, object? Sources = null, long? MessageId = null);
 
 /// <summary>
 /// Registro en memoria de suscriptores SSE por conversacion (canal de recepcion del visitante).

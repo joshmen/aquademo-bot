@@ -107,14 +107,15 @@ public class AgentService
         c.UnreadForAgent = 0;
         c.LastAgentAt = now;
         c.ActualizadoEn = now;
-        _db.Messages.Add(new ChatMessage
+        var joinedMessage = new ChatMessage
         {
             ConversationId = id, Role = MessageRole.System, AgentId = agentId,
             Content = "Un asesor se unio a la conversacion.", CreadoEn = now
-        });
+        };
+        _db.Messages.Add(joinedMessage);
         await _db.SaveChangesAsync(ct);
 
-        _reg.Publish(id, new VisitorEvent("system", "Un asesor se unio a la conversacion."));
+        _reg.Publish(id, new VisitorEvent("system", "Un asesor se unio a la conversacion.", MessageId: joinedMessage.Id));
         await _hub.Clients.Group("agents").SendAsync("InboxTaken", new { conversationId = id, agentId }, ct);
 
         return await GetThreadAsync(id, ct);
@@ -129,10 +130,11 @@ public class AgentService
         if (c is null || c.Status == ConversationStatus.Closed) return false;
 
         var now = DateTime.UtcNow;
-        _db.Messages.Add(new ChatMessage
+        var agentMessage = new ChatMessage
         {
             ConversationId = id, Role = MessageRole.Agent, AgentId = agentId, Content = text, CreadoEn = now
-        });
+        };
+        _db.Messages.Add(agentMessage);
         c.LastAgentAt = now;
         c.ActualizadoEn = now;
         c.Mode = ConversationMode.Human;
@@ -145,7 +147,7 @@ public class AgentService
         }
         await _db.SaveChangesAsync(ct);
 
-        _reg.Publish(id, new VisitorEvent("agent_message", text));
+        _reg.Publish(id, new VisitorEvent("agent_message", text, MessageId: agentMessage.Id));
         await _hub.Clients.Group($"conv:{id}").SendAsync("AgentMessage", new { conversationId = id, text, at = now }, ct);
         return true;
     }
@@ -161,14 +163,15 @@ public class AgentService
         c.ModeExpiresAt = null;
         c.CerradoEn = now;
         c.ActualizadoEn = now;
-        _db.Messages.Add(new ChatMessage
+        var closedMessage = new ChatMessage
         {
             ConversationId = id, Role = MessageRole.System, AgentId = agentId,
             Content = "La conversacion fue cerrada por el asesor.", CreadoEn = now
-        });
+        };
+        _db.Messages.Add(closedMessage);
         await _db.SaveChangesAsync(ct);
 
-        _reg.Publish(id, new VisitorEvent("closed", "La conversacion se cerro."));
+        _reg.Publish(id, new VisitorEvent("closed", "La conversacion se cerro.", MessageId: closedMessage.Id));
         await _hub.Clients.Group("agents").SendAsync("InboxClosed", new { conversationId = id }, ct);
         return true;
     }

@@ -5,6 +5,7 @@ import {
   startConversation,
   sendMessage,
   subscribeReceive,
+  fetchIncomingMessages,
   requestHandoff,
   type ReceiveEvent,
   type ReceiveSubscription,
@@ -50,6 +51,27 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
   const [agentJoined, setAgentJoined] = useState(false);
   const subRef = useRef<ReceiveSubscription | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const seenIncomingRef = useRef<Set<number>>(new Set());
+  const lastIncomingIdRef = useRef<number | undefined>(undefined);
+
+  const handleIncoming = useCallback((ev: ReceiveEvent) => {
+    if (typeof ev.messageId === 'number') {
+      lastIncomingIdRef.current = Math.max(lastIncomingIdRef.current ?? 0, ev.messageId);
+      if (seenIncomingRef.current.has(ev.messageId)) return;
+      seenIncomingRef.current.add(ev.messageId);
+    }
+    if (ev.type === 'agent_message') {
+      setAgentJoined(true);
+      setMsgs((m) => [...m, { id: nextId(), role: 'agent', text: ev.text ?? '' }]);
+    } else if (ev.type === 'bot_message') {
+      setMsgs((m) => [...m, { id: nextId(), role: 'bot', text: ev.text ?? '' }]);
+    } else if (ev.type === 'system') {
+      if (ev.text?.toLowerCase().includes('asesor')) setAgentJoined(true);
+      setMsgs((m) => [...m, { id: nextId(), role: 'system', text: ev.text ?? '' }]);
+    } else if (ev.type === 'closed') {
+      setMsgs((m) => [...m, { id: nextId(), role: 'system', text: 'La conversacion se cerro.' }]);
+    }
+  }, []);
 
   useEffect(() => {
     if (!embed || typeof window === 'undefined' || !window.parent) return;
@@ -81,25 +103,19 @@ export function ChatWidget({ embed = false }: { embed?: boolean } = {}) {
 
   useEffect(() => {
     if (!publicId) return;
-    const sub = subscribeReceive(publicId, (ev: ReceiveEvent) => {
-      if (ev.type === 'agent_message') {
-        setAgentJoined(true);
-        setMsgs((m) => [...m, { id: nextId(), role: 'agent', text: ev.text ?? '' }]);
-      } else if (ev.type === 'bot_message') {
-        setMsgs((m) => [...m, { id: nextId(), role: 'bot', text: ev.text ?? '' }]);
-      } else if (ev.type === 'system') {
-        if (ev.text?.toLowerCase().includes('asesor')) setAgentJoined(true);
-        setMsgs((m) => [...m, { id: nextId(), role: 'system', text: ev.text ?? '' }]);
-      } else if (ev.type === 'closed') {
-        setMsgs((m) => [...m, { id: nextId(), role: 'system', text: 'La conversacion se cerro.' }]);
-      }
-    });
+    const sub = subscribeReceive(publicId, handleIncoming);
     subRef.current = sub;
+    const poll = window.setInterval(() => {
+      fetchIncomingMessages(publicId, lastIncomingIdRef.current)
+        .then((events) => events.forEach(handleIncoming))
+        .catch(() => {});
+    }, 3000);
     return () => {
+      window.clearInterval(poll);
       sub.close();
       subRef.current = null;
     };
-  }, [publicId]);
+  }, [publicId, handleIncoming]);
 
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;

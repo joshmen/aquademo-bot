@@ -59,6 +59,8 @@ export interface ReceiveEvent {
   type: ReceiveEventType;
   text?: string;
   agentName?: string;
+  messageId?: number;
+  replay?: boolean;
   [key: string]: unknown;
 }
 
@@ -70,6 +72,10 @@ export interface StartConversationResult {
 export interface ReceiveSubscription {
   /** Cierra la conexion y detiene la reconexion. */
   close: () => void;
+}
+
+export interface IncomingMessagesResponse {
+  messages: ReceiveEvent[];
 }
 
 // ---------------------------------------------------------------------------
@@ -311,6 +317,8 @@ export function subscribeReceive(
       ...obj,
       type,
       text: typeof obj.text === "string" ? obj.text : undefined,
+      messageId: typeof obj.messageId === "number" ? obj.messageId : undefined,
+      replay: obj.replay === true,
       agentName:
         typeof obj.agentName === "string" ? obj.agentName : undefined,
     });
@@ -349,6 +357,17 @@ export function subscribeReceive(
       source = null;
     },
   };
+}
+
+/**
+ * Polling fallback para mensajes entrantes cuando EventSource/SSE es cortado por túneles o proxies.
+ */
+export async function fetchIncomingMessages(publicId: string, afterId?: number): Promise<ReceiveEvent[]> {
+  const query = typeof afterId === "number" ? `?afterId=${encodeURIComponent(String(afterId))}` : "";
+  const res = await fetch(`${getBaseUrl()}/public/conversations/${encodeURIComponent(publicId)}/messages${query}`);
+  if (!res.ok) throw new Error(`No se pudieron leer mensajes entrantes (HTTP ${res.status})`);
+  const data = (await res.json()) as IncomingMessagesResponse;
+  return Array.isArray(data.messages) ? data.messages : [];
 }
 
 /**

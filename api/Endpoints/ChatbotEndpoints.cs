@@ -98,6 +98,31 @@ public static class ChatbotEndpoints
                 await ctx.Response.WriteAsync(": connected\n\n", ct);
                 await ctx.Response.Body.FlushAsync(ct);
 
+                var replay = await db.Messages.AsNoTracking()
+                    .Where(m => m.ConversationId == conv.Id &&
+                        (m.Role == MessageRole.Agent || m.Role == MessageRole.System))
+                    .OrderByDescending(m => m.Id)
+                    .Take(20)
+                    .OrderBy(m => m.Id)
+                    .Select(m => new
+                    {
+                        m.Id,
+                        m.Role,
+                        m.Content,
+                        m.Confidence
+                    })
+                    .ToListAsync(ct);
+
+                foreach (var msg in replay)
+                {
+                    var type = msg.Role == MessageRole.Agent ? "agent_message"
+                        : conv.Status == ConversationStatus.Closed ? "closed"
+                        : "system";
+                    var json = ChatJson.S(new { type, text = msg.Content, confidence = msg.Confidence, messageId = msg.Id, replay = true });
+                    await ctx.Response.WriteAsync($"data: {json}\n\n", ct);
+                    await ctx.Response.Body.FlushAsync(ct);
+                }
+
                 while (!ct.IsCancellationRequested)
                 {
                     pending ??= reader.ReadAsync(ct).AsTask();
@@ -109,7 +134,7 @@ public static class ChatbotEndpoints
                         catch (ChannelClosedException) { break; }
                         finally { pending = null; }
 
-                        var json = ChatJson.S(new { type = ev.Type, text = ev.Text, confidence = ev.Confidence, sources = ev.Sources });
+                        var json = ChatJson.S(new { type = ev.Type, text = ev.Text, confidence = ev.Confidence, sources = ev.Sources, messageId = ev.MessageId });
                         await ctx.Response.WriteAsync($"data: {json}\n\n", ct);
                     }
                     else
@@ -123,6 +148,34 @@ public static class ChatbotEndpoints
             catch (IOException) { /* socket cerrado */ }
             finally { reg.Unsubscribe(conv.Id, subId); }
             return Results.Empty;
+        });
+
+        // Fallback de polling para túneles/proxies que cortan o bufferizan SSE.
+        // publicId es UUID no enumerable; solo devuelve mensajes visibles para el visitante.
+        pub.MapGet("/{publicId:guid}/messages", async (
+            Guid publicId, long? afterId, ChatDbContext db, CancellationToken ct) =>
+        {
+            var conv = await db.Conversations.AsNoTracking().FirstOrDefaultAsync(c => c.PublicId == publicId, ct);
+            if (conv is null) return Results.NotFound();
+
+            var rows = await db.Messages.AsNoTracking()
+                .Where(m => m.ConversationId == conv.Id &&
+                    (m.Role == MessageRole.Agent || m.Role == MessageRole.System) &&
+                    (!afterId.HasValue || m.Id > afterId.Value))
+                .OrderBy(m => m.Id)
+                .Take(50)
+                .Select(m => new
+                {
+                    messageId = m.Id,
+                    type = m.Role == MessageRole.Agent ? "agent_message"
+                        : conv.Status == ConversationStatus.Closed ? "closed"
+                        : "system",
+                    text = m.Content,
+                    confidence = m.Confidence
+                })
+                .ToListAsync(ct);
+
+            return Results.Ok(new { messages = rows });
         });
 
         // Handoff a un asesor humano (anti-bot: reCAPTCHA v3).
