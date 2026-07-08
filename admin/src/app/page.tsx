@@ -60,7 +60,193 @@ export default function AdminPage() {
   if (!token) return <main className="login"><form className="card" onSubmit={login}><div className="brand"><div className="logo">AQ</div><div className="brandText"><strong>AquaDemo</strong><span>Backoffice</span></div></div><h1>Inicia sesión</h1><p className="muted">Acceso temporal para revisar leads, conversaciones, conocimiento y canales.</p>{loginError && <p className="error">{loginError}</p>}<label className="field">Email<input value={email} onChange={(e) => setEmail(e.target.value)} /></label><label className="field">Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label><button className="btn primary" type="submit">Entrar</button><p className="loginHint">Demo operativa: conversa desde el panel y verifica el mensaje en el widget del visitante.</p></form></main>;
   const title = page === 'inbox' ? 'Conversaciones' : page === 'leads' ? 'Leads' : page === 'kb' ? 'Base de conocimiento' : 'Canales';
   const subtitle = page === 'inbox' ? 'Todo lo que entra por la landing, Facebook e Instagram, calificado por el bot.' : page === 'leads' ? 'Prospectos calificados por el bot, listos para cotizar.' : page === 'kb' ? 'Lo que el bot sabe responder. Documentos indexados sin tocar código.' : 'Un mismo bot y una sola bandeja para todos los canales donde preguntan.';
-  return <main className="app"><aside className="side"><div className="brand"><div className="logo">AQ</div><div className="brandText"><strong>AquaDemo</strong><span>Backoffice</span></div></div><nav className="sideNav">{NAV.map((n) => <button key={n.key} className={`sideLink ${page === n.key ? 'active' : ''}`} onClick={() => setPage(n.key)}><span className="sideDot" />{n.label}</button>)}</nav><div className="sideFooter">Bot activo · stream + polling fallback · datos persistidos en Postgres.</div></aside><section className="main"><header className="topbar"><div><div className="crumb">Plataforma · {title}</div><h1>{title}</h1><p className="sub">{subtitle}</p></div><div className="topActions"><span className="status">{status}</span><button className="btn" onClick={() => void loadList()}>↻ Actualizar</button><button className="btn" onClick={() => { localStorage.removeItem('chatbot-admin-token'); setToken(null); }}>Salir</button></div></header><section className="content">{page === 'inbox' && <><Kpis list={list} /><section className="workspace"><aside className="panel"><div className="panelHeader"><h2>Conversaciones</h2><span className="muted">{list?.items.length ?? 0} visibles</span></div><nav className="tabs">{TABS.map((t) => <button key={t.key} className={`tab ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>{t.label}<span className="count">{list?.counts?.[t.key] ?? 0}</span></button>)}</nav><div className="list">{list?.items.map((item) => <button key={item.id} className={`item ${item.id === selectedId ? 'active' : ''}`} onClick={() => setSelectedId(item.id)}><div className="itemTitle"><strong>{item.visitorName || `Conversación #${item.id}`}</strong><span className={`pill ${item.status}`}>{statusLabel(item.status)}</span>{item.unreadForAgent > 0 && <span className="unrd">{item.unreadForAgent}</span>}</div><div className="channelRow"><span className="channelBadge">{channelLabel(item.channel)}</span>{item.hasLead && <span className="leadBadge">Lead</span>}</div><p className="lastMessage">{item.lastMessage || 'Sin mensajes todavía'}</p><div className="row meta"><span className="truncate">{item.originPage || item.publicId}</span><span>{relative(item.lastVisitorAt || item.creadoEn)}</span></div></button>)}{list && list.items.length === 0 && <div className="empty">Sin conversaciones en esta pestaña.</div>}</div></aside><section className="panel thread">{selectedId ? <><div className="threadHead"><div><h2>{selectedItem?.visitorName || `Conversación #${selectedId}`}</h2><p className="muted"><span className="channelBadge">{channelLabel(thread?.channel || selectedItem?.channel)}</span> {thread?.visitorEmail || selectedItem?.originPage || thread?.publicId}</p></div><div className="threadActions"><button className="btn" disabled={busy || thread?.taken} onClick={take}>✋ Tomar</button><button className="btn danger" disabled={busy || thread?.status === 'closed'} onClick={close}>Cerrar</button></div></div><div className="messages">{thread?.lead && <div className="msg system"><strong>Lead capturado</strong><br />{thread.lead.name || 'Sin nombre'} · {thread.lead.email || 'sin email'} · {thread.lead.phone || 'sin teléfono'}<br />{thread.lead.reason}</div>}{thread?.messages.map((m) => <div key={m.id} className={`msg ${m.role}`}><div className="muted">{m.role} · {relative(m.creadoEn)}</div>{m.content}</div>)}{!thread && <div className="empty">Cargando hilo…</div>}</div><div className="composer"><textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Responder como agente…" onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void send(); }} /><button className="btn primary" disabled={busy || !message.trim()} onClick={send}>Enviar</button></div></> : <div className="empty">Selecciona una conversación para ver el hilo.</div>}</section></section></>}{page === 'leads' && <><div className="kpis"><div className="kpi"><strong>6</strong><span>Esta semana</span></div><div className="kpi"><strong>2</strong><span>Calientes</span></div><div className="kpi"><strong>2</strong><span>En seguimiento</span></div><div className="kpi"><strong>1</strong><span>Cotizado</span></div></div><section className="panel full"><div className="leadGrid leadHead"><span>Lead</span><span>Tipo</span><span>Interés</span><span>Sugerido</span><span>Canal</span><span>Estado</span><span>Recibido</span></div><div className="list">{DEMO_LEADS.map((l) => <div key={`${l.name}-${l.tel}`} className="leadGrid leadRow"><div><strong>{l.name}</strong><div className="meta">{l.tel}</div></div><span>{l.tipo}</span><span>{l.interes}</span><span>{l.sug}</span><span className="channelBadge">{l.ch}</span><span className={`pill ${l.cls}`}>{l.status}</span><span className="meta">{l.time}</span></div>)}</div></section></>}{page === 'kb' && <section className="kbLayout"><aside className="panel"><div className="panelHeader"><h2>Documentos</h2><button className="btn">+ Agregar</button></div><div className="list">{KB.map((d, i) => <button key={d.title} className={`kbrow ${kbSel === i ? 'active' : ''}`} onClick={() => setKbSel(i)}><strong>{d.title}</strong><div className="kbMeta"><span className="channelBadge">{d.cat}</span><span className="leadBadge">Indexado</span><span className="meta">{d.upd}</span></div></button>)}</div></aside><article className="panel kdoc"><div className="panelHeader"><h2>Contenido</h2><span className="channelBadge">{KB[kbSel].cat}</span></div><div className="docBody"><h2>{KB[kbSel].title}</h2><p>{KB[kbSel].body}</p><div className="docMeta"><span className="leadBadge">Indexado</span><span className="meta">{KB[kbSel].meta}</span></div></div></article></section>}{page === 'channels' && <section className="channelsLayout"><div className="channelCards"><ChannelCard ic="‹/›" name="Widget web" desc="Instalado en la landing demo" active={channels.web} toggle={() => setChannels((s) => ({ ...s, web: !s.web }))} snip={'<script src="https://aquademo.mx/embed.js" async></script>'} /><ChannelCard ic="FB" name="Facebook Messenger" desc="Página conectada: AquaDemo MX" active={channels.facebook} toggle={() => setChannels((s) => ({ ...s, facebook: !s.facebook }))} /><ChannelCard ic="IG" name="Instagram DM" desc="@aquademo.mx" active={channels.instagram} toggle={() => setChannels((s) => ({ ...s, instagram: !s.instagram }))} /><ChannelCard ic="WA" name="WhatsApp Business" desc="Se habilita con número verificado" active={false} disabled /></div><div className="panel preview"><div className="panelHeader"><h2>Así se ve la cajita en tu página</h2></div><div className="previewBody"><img src="/demo-assets/renovacion/extra/backoffice-live.png" alt="Preview del widget y backoffice" /></div></div></section>}</section></section></main>;
+  return (
+    <div className="app">
+        <div className="top">
+          <div className="tin">
+            <span className="logo">
+              <svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 2C12 2 5 10.2 5 15a7 7 0 0 0 14 0C19 10.2 12 2 12 2Z" style={{ fill: 'var(--accent)' }}></path></svg>
+              <span>AquaDemo</span>
+              <span className="bo">Backoffice</span>
+            </span>
+            <nav className="tnav">
+              {NAV.map((n) => (
+                <button key={n.key} className={`tlink ${page === n.key ? 'tact' : ''}`} onClick={() => setPage(n.key)}>
+                  {n.label}
+                </button>
+              ))}
+            </nav>
+            <a className="uchip" href="/" style={{ color: 'rgba(255,255,255,.7)' }}>← Landing</a>
+            <span className="uchip"><span className="gdot"></span>Bot activo</span>
+            <span className="uav">CA</span>
+          </div>
+        </div>
+        <div className="hdr">
+          <div>
+            <div className="kick">Plataforma · {title}</div>
+            <h1 className="ttl">{title}</h1>
+            <p className="sub">{subtitle}</p>
+          </div>
+          <button className="ghost" onClick={() => void loadList()}>↻ Actualizar</button>
+        </div>
+      <section className="main">
+        <section className="content">
+          {page === 'inbox' && ( 
+            <>
+              <Kpis list={list} />
+              <section className="workspace">
+                <aside className="panel">
+                  <div className="panelHeader">
+                    <h2>Conversaciones</h2>
+                    <span className="muted">{list?.items.length ?? 0} visibles</span>
+                  </div>
+                  <nav className="tabs">
+                    {TABS.map((t) => (
+                      <button key={t.key} className={`tab ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
+                        {t.label}
+                        <span className="count">{list?.counts?.[t.key] ?? 0}</span>
+                      </button>
+                    ))}
+                  </nav>
+                </aside>
+                <section className="panel thread">
+                  {selectedId ? (
+                    <>
+                      <div className="threadHead">
+                        <div>
+                          <h2>{selectedItem?.visitorName || `Conversación #${selectedId}`}</h2>
+                          <p className="muted">
+                            <span className="channelBadge">{channelLabel(thread?.channel || selectedItem?.channel)}</span> {thread?.visitorEmail || selectedItem?.originPage || thread?.publicId}
+                          </p>
+                        </div>
+                        <div className="threadActions">
+                          <button className="btn" disabled={busy || thread?.taken} onClick={take}>✋ Tomar</button>
+                          <button className="btn danger" disabled={busy || thread?.status === 'closed'} onClick={close}>Cerrar</button>
+                        </div>
+                      </div>
+                      <div className="messages">
+                        {thread?.lead && (
+                          <div className="msg system">
+                            <strong>Lead capturado</strong>
+                            <br />
+                            {thread.lead.name || 'Sin nombre'} · {thread.lead.email || 'sin email'} · {thread.lead.phone || 'sin teléfono'}
+                            <br />
+                            {thread.lead.reason}
+                          </div>
+                        )}
+                        {thread?.messages.map((m) => (
+                          <div key={m.id} className={`msg ${m.role}`}>
+                            <div className="muted">{m.role} · {relative(m.creadoEn)}</div>
+                            {m.content}
+                          </div>
+                        ))}
+                        {!thread && <div className="empty">Cargando hilo…</div>}
+                      </div>
+                      <div className="composer">
+                        <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Responder como agente…" onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void send(); }} />
+                        <button className="btn primary" disabled={busy || !message.trim()} onClick={send}>Enviar</button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="empty">Selecciona una conversación para ver el hilo.</div>
+                  )}
+                </section>
+              </section>
+            </>
+          )}
+          {page === 'leads' && ( 
+            <>
+              <div className="kpis">
+                <div className="kpi"><strong>6</strong><span>Esta semana</span></div>
+                <div className="kpi"><strong>2</strong><span>Calientes</span></div>
+                <div className="kpi"><strong>2</strong><span>En seguimiento</span></div>
+                <div className="kpi"><strong>1</strong><span>Cotizado</span></div>
+              </div>
+              <section className="panel full">
+                <div className="leadGrid leadHead">
+                  <span>Lead</span>
+                  <span>Tipo</span>
+                  <span>Interés</span>
+                  <span>Sugerido</span>
+                  <span>Canal</span>
+                  <span>Estado</span>
+                  <span>Recibido</span>
+                </div>
+                <div className="list">
+                  {DEMO_LEADS.map((l) => (
+                    <div key={`${l.name}-${l.tel}`} className="leadGrid leadRow">
+                      <div><strong>{l.name}</strong><div className="meta">{l.tel}</div></div>
+                      <span>{l.tipo}</span>
+                      <span>{l.interes}</span>
+                      <span>{l.sug}</span>
+                      <span className="channelBadge">{l.ch}</span>
+                      <span className={`pill ${l.cls}`}>{l.status}</span>
+                      <span className="meta">{l.time}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </>
+          )}
+          {page === 'kb' && ( 
+            <section className="kbLayout">
+              <aside className="panel">
+                <div className="panelHeader">
+                  <h2>Documentos</h2>
+                  <button className="btn">+ Agregar</button>
+                </div>
+                <div className="list">
+                  {KB.map((d, i) => (
+                    <button key={d.title} className={`kbrow ${kbSel === i ? 'active' : ''}`} onClick={() => setKbSel(i)}>
+                      <strong>{d.title}</strong>
+                      <div className="kbMeta">
+                        <span className="channelBadge">{d.cat}</span>
+                        <span className="leadBadge">Indexado</span>
+                        <span className="meta">{d.upd}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </aside>
+              <article className="panel kdoc">
+                <div className="panelHeader">
+                  <h2>Contenido</h2>
+                  <span className="channelBadge">{KB[kbSel].cat}</span>
+                </div>
+                <div className="docBody">
+                  <h2>{KB[kbSel].title}</h2>
+                  <p>{KB[kbSel].body}</p>
+                  <div className="docMeta">
+                    <span className="leadBadge">Indexado</span>
+                    <span className="meta">{KB[kbSel].meta}</span>
+                  </div>
+                </div>
+              </article>
+            </section>
+          )}
+          {page === 'channels' && ( 
+            <section className="channelsLayout">
+              <div className="channelCards">
+                <ChannelCard ic="‹/›" name="Widget web" desc="Instalado en la landing demo" active={channels.web} toggle={() => setChannels((s) => ({ ...s, web: !s.web }))} snip={'<script src="https://aquademo.mx/embed.js" async></script>'} />
+                <ChannelCard ic="FB" name="Facebook Messenger" desc="Página conectada: AquaDemo MX" active={channels.facebook} toggle={() => setChannels((s) => ({ ...s, facebook: !s.facebook }))} />
+                <ChannelCard ic="IG" name="Instagram DM" desc="@aquademo.mx" active={channels.instagram} toggle={() => setChannels((s) => ({ ...s, instagram: !s.instagram }))} />
+                <ChannelCard ic="WA" name="WhatsApp Business" desc="Se habilita con número verificado" active={false} disabled />
+              </div>
+              <div className="panel preview">
+                <div className="panelHeader">
+                  <h2>Así se ve la cajita en tu página</h2>
+                </div>
+                <div className="previewBody">
+                  <img src="/demo-assets/renovacion/extra/backoffice-live.png" alt="Preview del widget y backoffice" />
+                </div>
+              </div>
+            </section>
+          )}
+        </section>
+      </section>
+    </div>
+  );
+
 }
 
 function ChannelCard({ ic, name, desc, active, disabled, toggle, snip }: { ic: string; name: string; desc: string; active: boolean; disabled?: boolean; toggle?: () => void; snip?: string }) { return <div className="channelCard"><div className="chTop"><span className="chIcon">{ic}</span><div><strong>{name}</strong><p>{desc}</p></div><span className={`pill ${disabled ? 'closed' : active ? 'active' : 'closed'}`}>{disabled ? 'Próximamente' : active ? 'Conectado' : 'Pausado'}</span><button disabled={disabled} className={`switch ${active ? 'on' : ''}`} onClick={toggle} aria-label={`Toggle ${name}`}><span /></button></div>{snip && <pre>{snip}</pre>}</div>; }
