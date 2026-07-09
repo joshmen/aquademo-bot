@@ -179,6 +179,59 @@ public class AgentService
     public Task<int> WaitingCountAsync(CancellationToken ct)
         => _db.Conversations.CountAsync(c => c.Status == ConversationStatus.Waiting, ct);
 
+    // ── Leads reales (tabla leads join conversation) ──
+    public async Task<LeadListResponse> ListLeadsAsync(CancellationToken ct)
+    {
+        var rows = await _db.Leads.AsNoTracking()
+            .OrderByDescending(l => l.ActualizadoEn ?? l.CreadoEn)
+            .Take(ListLimit)
+            .Select(l => new
+            {
+                l.Id, l.ConversationId, l.Name, l.Email, l.Phone, l.Company, l.CompanySize,
+                l.Message, l.Intent, l.Reason, l.Source, l.Consent, l.CreadoEn, l.ActualizadoEn,
+                Channel = l.Conversation != null ? (ChatChannel?)l.Conversation.Channel : null,
+                Status = l.Conversation != null ? (ConversationStatus?)l.Conversation.Status : null,
+                OriginPage = l.Conversation != null ? l.Conversation.OriginPage : null
+            })
+            .ToListAsync(ct);
+
+        var items = rows.Select(l => new LeadListItem(
+            l.Id, l.ConversationId, l.Name, l.Email, l.Phone, l.Company, l.CompanySize,
+            l.Message, l.Intent, l.Reason, l.Source, l.Consent, l.CreadoEn, l.ActualizadoEn,
+            l.Channel.HasValue ? ChannelStr(l.Channel.Value) : null,
+            l.Status.HasValue ? StatusStr(l.Status.Value) : null,
+            l.OriginPage)).ToList();
+
+        var todayStart = DateTime.UtcNow.Date;
+        var weekStart = todayStart.AddDays(-7);
+        var kpis = new LeadKpis(
+            Total: rows.Count,
+            ConContacto: rows.Count(l => !string.IsNullOrWhiteSpace(l.Phone) || !string.IsNullOrWhiteSpace(l.Email)),
+            ConConsentimiento: rows.Count(l => l.Consent),
+            Hoy: rows.Count(l => l.CreadoEn >= todayStart),
+            Semana: rows.Count(l => l.CreadoEn >= weekStart));
+
+        return new LeadListResponse(items, kpis);
+    }
+
+    // ── Base de conocimiento real (kb_documents + conteo de chunks) ──
+    public async Task<KbListResponse> ListKbDocumentsAsync(bool includeInactive, CancellationToken ct)
+    {
+        var q = _db.KbDocuments.AsNoTracking();
+        if (!includeInactive) q = q.Where(d => d.Activo);
+
+        var rows = await q
+            .OrderByDescending(d => d.Activo)
+            .ThenByDescending(d => d.ActualizadoEn ?? d.CreadoEn)
+            .Select(d => new KbDocumentItem(
+                d.Id, d.Slug, d.Title, d.Category, d.Content, d.Activo,
+                d.Embeddings.Count(),
+                d.CreadoEn, d.ActualizadoEn))
+            .ToListAsync(ct);
+
+        return new KbListResponse(rows, rows.Count, rows.Count(d => d.Activo), rows.Sum(d => d.ChunkCount));
+    }
+
     // ── mapeo enum -> string para el frontend ──
     internal static string StatusStr(ConversationStatus s) => s switch
     {

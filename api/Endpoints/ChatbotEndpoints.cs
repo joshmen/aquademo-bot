@@ -235,6 +235,14 @@ public static class ChatbotEndpoints
 
         agent.MapGet("/badges", async (AgentService svc, CancellationToken ct) =>
             Results.Ok(new BadgesResponse(await svc.WaitingCountAsync(ct))));
+
+        // Leads reales (tabla leads join conversacion).
+        agent.MapGet("/leads", async (AgentService svc, CancellationToken ct) =>
+            Results.Ok(await svc.ListLeadsAsync(ct)));
+
+        // Base de conocimiento real (kb_documents + conteo de chunks). Por defecto solo activos.
+        agent.MapGet("/kb-documents", async (bool? includeInactive, AgentService svc, CancellationToken ct) =>
+            Results.Ok(await svc.ListKbDocumentsAsync(includeInactive ?? false, ct)));
     }
 
     private static string AgentId(HttpContext ctx)

@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using HandySuites.Chatbot.Api.Data;
 using HandySuites.Chatbot.Api.Dtos;
 using HandySuites.Chatbot.Api.Hubs;
@@ -92,7 +93,7 @@ public class ChatService
         // MODO BOT — moderacion de entrada (bloquea ANTES de generar).
         if (await _ai.IsFlaggedAsync(safeMessage, ct))
         {
-            const string neutral = "Lo siento, no puedo ayudarte con eso. Puedo responder dudas sobre Handy Suites, sus funciones y precios.";
+            const string neutral = "Lo siento, no puedo ayudarte con eso. Puedo responder dudas de AquaDemo: equipos, instalación, mantenimiento y rangos de precio.";
             _db.Messages.Add(new ChatMessage
             {
                 ConversationId = conv.Id, Role = MessageRole.Bot, Content = neutral, CreadoEn = DateTime.UtcNow
@@ -102,6 +103,10 @@ public class ChatService
             yield return ChatJson.S(new { done = true, handoff = false });
             yield break;
         }
+
+        // Captura progresiva de lead: si el visitante dejo telefono/email/nombre o intencion de
+        // cotizar/agendar, crea/actualiza el lead aunque no haya clic explicito en handoff.
+        await TryAutoCaptureLeadAsync(conv, message, ct);
 
         // RAG: recuperar contexto.
         var hits = await SearchKbAsync(safeMessage, ct);
@@ -114,19 +119,38 @@ public class ChatService
 
         // Generar COMPLETO en buffer (para poder moderar la salida antes de mostrarla).
         var sb = new StringBuilder();
-        await foreach (var delta in _ai.StreamChatAsync(systemPrompt, history, stats, ct))
-            sb.Append(delta);
+        try
+        {
+            await foreach (var delta in _ai.StreamChatAsync(systemPrompt, history, stats, ct))
+                sb.Append(delta);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw; // cancelacion real del visitante: propaga para cortar el turno.
+        }
+        catch (OperationCanceledException)
+        {
+            // Timeout del HttpClient (no cancelacion del visitante): tratar como fallo temporal.
+            stats.Failed = true;
+        }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "Fallo de transporte con OpenAI (conv {Id})", conv.Id);
+            stats.Failed = true;
+        }
         var answer = sb.ToString().Trim();
 
         if (string.IsNullOrWhiteSpace(answer))
         {
-            answer = "No tengo esa informacion a la mano. Si quieres, te paso con un asesor.";
+            // OpenAI fallo/timeout/vacio: respuesta amable especifica en vez de dejar al widget sin respuesta.
+            _log.LogWarning("Respuesta del modelo vacia (conv {Id}, aiFailed={Failed}); se usa fallback temporal.", conv.Id, stats.Failed);
+            answer = "Tuve un problema temporal generando la respuesta. Puedo pasarte con un asesor o puedes intentar de nuevo en unos segundos.";
             handoff = true;
         }
         else if (await _ai.IsFlaggedAsync(answer, ct))
         {
             _log.LogWarning("Salida del modelo marcada por moderacion (conv {Id}); se reemplaza.", conv.Id);
-            answer = "Prefiero no responder eso. Puedo ayudarte con dudas sobre Handy Suites o pasarte con un asesor.";
+            answer = "Prefiero no responder eso. Puedo ayudarte con dudas de AquaDemo (equipos, instalación, mantenimiento) o pasarte con un asesor.";
             handoff = true;
         }
 
@@ -237,6 +261,94 @@ public class ChatService
         lead.ActualizadoEn = DateTime.UtcNow;
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    // Captura progresiva de lead a partir del texto del visitante (sin clic explicito).
+    // ─────────────────────────────────────────────────────────────────────────
+    private static readonly Regex EmailRx = new(
+        @"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", RegexOptions.Compiled);
+    private static readonly Regex PhoneRx = new(
+        @"(\+?\d[\d\s().\-]{7,}\d)", RegexOptions.Compiled);
+    private static readonly Regex NameRx = new(
+        @"(?:me llamo|mi nombre es|soy)\s+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)",
+        RegexOptions.Compiled);
+
+    private async Task TryAutoCaptureLeadAsync(Conversation conv, string rawMessage, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(rawMessage)) return;
+
+        var email = ExtractEmail(rawMessage);
+        var phone = ExtractPhone(rawMessage);
+        var name = ExtractName(rawMessage);
+        var intent = DetectIntent(rawMessage);
+        var hasContact = email != null || phone != null;
+
+        // Sin contacto, sin intencion y sin nombre: no hay nada que capturar.
+        if (!hasContact && intent == null && name == null) return;
+
+        var lead = await _db.Leads.FirstOrDefaultAsync(l => l.ConversationId == conv.Id, ct);
+        if (lead == null)
+        {
+            lead = new Lead { ConversationId = conv.Id, Source = "chatbot-web", CreadoEn = DateTime.UtcNow };
+            _db.Leads.Add(lead);
+        }
+
+        lead.Reason ??= "auto_capture";
+        if (intent != null) lead.Intent ??= intent;
+
+        if (hasContact)
+        {
+            // Consentimiento implicito operativo: el visitante escribio su contacto para cotizacion.
+            if (email != null) lead.Email = email;
+            if (phone != null) lead.Phone = phone;
+            if (name != null && string.IsNullOrWhiteSpace(lead.Name)) lead.Name = name;
+            if (!lead.Consent)
+            {
+                lead.Consent = true;
+                lead.ConsentAt = DateTime.UtcNow;
+                lead.Reason = "auto_capture";
+            }
+        }
+
+        // Nombre declarado explicitamente: util para que el asesor salude en la bandeja.
+        if (name != null && string.IsNullOrWhiteSpace(conv.VisitorName)) conv.VisitorName = name;
+
+        lead.ActualizadoEn = DateTime.UtcNow;
+        _log.LogInformation(
+            "Auto-captura de lead (conv {Id}): contacto={Contacto} intent={Intent}", conv.Id, hasContact, intent);
+    }
+
+    private static string? ExtractEmail(string text)
+    {
+        var m = EmailRx.Match(text);
+        return m.Success ? m.Value.Trim() : null;
+    }
+
+    private static string? ExtractPhone(string text)
+    {
+        foreach (Match m in PhoneRx.Matches(text))
+        {
+            var digits = new string(m.Value.Where(char.IsDigit).ToArray());
+            if (digits.Length is >= 10 and <= 13) return m.Value.Trim();
+        }
+        return null;
+    }
+
+    private static string? ExtractName(string text)
+    {
+        var m = NameRx.Match(text);
+        return m.Success ? m.Groups[1].Value.Trim() : null;
+    }
+
+    private static string? DetectIntent(string text)
+    {
+        var t = text.ToLowerInvariant();
+        if (t.Contains("cotiz")) return "cotizar";
+        if (t.Contains("agend") || t.Contains("instalar") || t.Contains("instalacion") || t.Contains("instalación"))
+            return "agendar";
+        if (t.Contains("comprar") || t.Contains("precio") || t.Contains("me interesa")) return "compra";
+        return null;
+    }
+
     private async Task<List<KbHit>> SearchKbAsync(string query, CancellationToken ct)
     {
         var vec = await _ai.EmbedAsync(query, ct);
@@ -260,7 +372,10 @@ public class ChatService
     private string BuildSystemPrompt(IReadOnlyList<KbHit> hits)
     {
         var basePrompt = _cfg["Ai:PublicSystemPrompt"]
-            ?? "Eres el asistente publico de Handy Suites. Responde solo sobre el producto, funciones y precios.";
+            ?? "Eres el asistente publico de AquaDemo, una demo para negocios de venta, instalacion y mantenimiento de purificadores de agua. " +
+               "Responde en espanol mexicano, breve y claro, solo sobre equipos, instalacion, mantenimiento y rangos de precio. " +
+               "Nunca menciones Handy Suites, CFDI, ERP, cobranza ni software administrativo. No inventes precios ni disponibilidad; " +
+               "si no puedes responder con seguridad, ofrece pasar con un asesor.";
 
         if (hits.Count == 0)
         {
