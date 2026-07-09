@@ -9,14 +9,20 @@ const FRAME_ANCESTORS =
 const CHATBOT_URL = process.env.NEXT_PUBLIC_CHATBOT_URL || 'http://localhost:1054';
 const RECAPTCHA = 'https://www.google.com https://www.gstatic.com';
 
+// globals.css hace `@import` de Google Fonts (Gabarito / Instrument Sans / Spline Sans
+// Mono). La hoja se sirve desde fonts.googleapis.com y los .woff2 desde fonts.gstatic.com:
+// sin estos origenes el CSP bloquea la carga y toda la tipografia cae a system-ui.
+const GOOGLE_FONTS_CSS = 'https://fonts.googleapis.com';
+const GOOGLE_FONTS_FILES = 'https://fonts.gstatic.com';
+
 // CSP propia del widget: permite el embed (frame-ancestors) y el canal al chatbot
 // (connect-src para fetch/SSE). NO se fija X-Frame-Options (rompería el iframe).
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${RECAPTCHA}`,
-  "style-src 'self' 'unsafe-inline'",
+  `style-src 'self' 'unsafe-inline' ${GOOGLE_FONTS_CSS}`,
   "img-src 'self' data: https:",
-  "font-src 'self' data:",
+  `font-src 'self' data: ${GOOGLE_FONTS_FILES}`,
   `connect-src 'self' ${CHATBOT_URL} https://www.google.com`,
   `frame-src ${RECAPTCHA}`,
   `frame-ancestors ${FRAME_ANCESTORS}`,

@@ -8,6 +8,12 @@ const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || 'https://gmt-live-exists-
 
 const VIDEO_SRC = '/demo-assets/video/water-lead-agent-demo.mp4';
 
+// "Modo cliente": al presentar la demo a un cliente final se ocultan la barra DEMO
+// WHITE-LABEL, los chips "contenido de demo" y el disclaimer del footer (`.demo-only`,
+// que `globals.css` esconde bajo `.cmode`). Se activa con `?cliente=1` o con la env
+// NEXT_PUBLIC_MODO_CLIENTE=1. Se resuelve en el servidor para que no haya parpadeo.
+const MODO_CLIENTE_ENV = process.env.NEXT_PUBLIC_MODO_CLIENTE === '1';
+
 function Drop({ size, fill = 'var(--acc)' }: { size: number; fill?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24">
@@ -16,9 +22,16 @@ function Drop({ size, fill = 'var(--acc)' }: { size: number; fill?: string }) {
   );
 }
 
-export default function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ cliente?: string | string[] }>;
+}) {
+  const { cliente } = await searchParams;
+  const modoCliente = MODO_CLIENTE_ENV || cliente === '1';
+
   return (
-    <>
+    <div className={modoCliente ? 'cmode' : undefined}>
       <div id="top" data-screen-label="Barra demo" className="dbar demo-only">
         <div className="wrap dbin fx ac jb gap16">
           <span>DEMO WHITE-LABEL · textos, precios y marca se personalizan por cliente</span>
@@ -240,6 +253,6 @@ export default function Home() {
       </div>
 
       <ChatLauncher />
-    </>
+    </div>
   );
 }
