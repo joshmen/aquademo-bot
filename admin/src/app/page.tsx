@@ -69,7 +69,47 @@ function channelLabel(channel?: InboxChannel | string | null): ChannelLabel { re
 function chx(channel?: InboxChannel | string | null) { return CHX[channelLabel(channel)]; }
 function initials(name?: string | null, id?: number) { if (name && name.trim()) { const p = name.trim().split(/\s+/); const s = ((p[0]?.[0] ?? '') + (p[1]?.[0] ?? '')).toUpperCase(); if (s) return s; } return `#${String(id ?? '').slice(-1) || '?'}`; }
 
-async function api<T>(path: string, token: string, init: RequestInit = {}): Promise<T> { const res = await fetch(`${CHATBOT_URL}${path}`, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init.headers || {}) } }); if (!res.ok) throw new Error(`${res.status} ${await res.text()}`); if (res.status === 204) return undefined as T; return res.json() as Promise<T>; }
+// status es null cuando la petición nunca llegó a la API (red caída, CORS, túnel abajo).
+class ApiError extends Error {
+  status: number | null;
+  constructor(status: number | null, message: string) { super(message); this.name = 'ApiError'; this.status = status; }
+}
+
+async function api<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${CHATBOT_URL}${path}`, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init.headers || {}) } })
+    .catch((e) => { throw new ApiError(null, `No se pudo conectar con la API (${CHATBOT_URL}): ${e instanceof Error ? e.message : String(e)}`); });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new ApiError(res.status, (body.trim() || res.statusText || 'Error de la API').slice(0, 240));
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+type Scope = 'list' | 'thread' | 'leads' | 'kb' | 'action';
+type AppError = { scope: Scope; status: number | null; message: string };
+
+const SESSION_EXPIRED = 'Tu sesión expiró, vuelve a iniciar sesión';
+const SCOPE_LABEL: Record<Scope, string> = {
+  list: 'No se pudieron cargar las conversaciones',
+  thread: 'No se pudo cargar el hilo',
+  leads: 'No se pudieron cargar los leads',
+  kb: 'No se pudo cargar la base de conocimiento',
+  action: 'No se pudo completar la acción',
+};
+
+function ErrorBanner({ error, onRetry, onDismiss }: { error: AppError; onRetry: () => void; onDismiss: () => void }) {
+  return (
+    <div className="abnr" role="alert">
+      <div className="abnrt">
+        <strong>{SCOPE_LABEL[error.scope]}</strong>
+        <span className="abnrm">{error.status ? `HTTP ${error.status} · ` : ''}{error.message}</span>
+      </div>
+      <button className="ghost" onClick={onRetry}>↻ Reintentar</button>
+      <button className="ghost" onClick={onDismiss} aria-label="Descartar">✕</button>
+    </div>
+  );
+}
 
 export default function AdminPage() {
   const [token, setToken] = useState<string | null>(null);
@@ -88,16 +128,71 @@ export default function AdminPage() {
   const [chOn, setChOn] = useState({ whatsapp: true, facebook: true, instagram: true, web: true });
   const [leads, setLeads] = useState<LeadListResponse | null>(null);
   const [kb, setKb] = useState<KbListResponse | null>(null);
+  const [error, setError] = useState<AppError | null>(null);
+  const [loading, setLoading] = useState({ list: false, thread: false, leads: false, kb: false });
 
   const tokenRef = useRef<string | null>(null); tokenRef.current = token;
   const selectedRef = useRef<number | null>(null); selectedRef.current = selectedId;
   const tbodyRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => { const saved = window.localStorage.getItem('chatbot-admin-token'); if (saved) setToken(saved); }, []);
-  const loadList = useCallback(async () => { if (!tokenRef.current) return; setList(await api<InboxListResponse>(`/agent/conversations?tab=${tab}`, tokenRef.current)); }, [tab]);
-  const loadThread = useCallback(async (id: number) => { if (!tokenRef.current) return; setThread(await api<ThreadResponse>(`/agent/conversations/${id}`, tokenRef.current)); }, []);
-  const loadLeads = useCallback(async () => { if (!tokenRef.current) return; setLeads(await api<LeadListResponse>('/agent/leads', tokenRef.current)); }, []);
-  const loadKb = useCallback(async () => { if (!tokenRef.current) return; setKb(await api<KbListResponse>('/agent/kb-documents', tokenRef.current)); }, []);
+
+  // Un token vencido en localStorage deja de ser una lista vacía silenciosa: se limpia y se pide login.
+  const logout = useCallback((reason: string) => {
+    window.localStorage.removeItem('chatbot-admin-token');
+    tokenRef.current = null;
+    setToken(null); setList(null); setThread(null); setLeads(null); setKb(null);
+    setSelectedId(null); setError(null); setBusy(false); setLoginError(reason);
+  }, []);
+
+  const fail = useCallback((scope: Scope, e: unknown) => {
+    const status = e instanceof ApiError ? e.status : null;
+    if (status === 401 || status === 403) { logout(SESSION_EXPIRED); return; }
+    setError({ scope, status, message: e instanceof Error ? e.message : String(e) });
+  }, [logout]);
+
+  const clearScope = useCallback((scope: Scope) => setError((e) => (e && e.scope === scope ? null : e)), []);
+
+  // `tokenRef.current !== t` = la sesión cambió mientras la petición estaba en vuelo:
+  // ni se pinta la respuesta del token viejo ni se reporta su error.
+  const loadList = useCallback(async () => {
+    const t = tokenRef.current; if (!t) return;
+    setLoading((s) => ({ ...s, list: true }));
+    try { const data = await api<InboxListResponse>(`/agent/conversations?tab=${tab}`, t); if (tokenRef.current !== t) return; setList(data); clearScope('list'); }
+    catch (e) { if (tokenRef.current === t) fail('list', e); }
+    finally { setLoading((s) => ({ ...s, list: false })); }
+  }, [tab, fail, clearScope]);
+  const loadThread = useCallback(async (id: number) => {
+    const t = tokenRef.current; if (!t) return;
+    setLoading((s) => ({ ...s, thread: true }));
+    try { const data = await api<ThreadResponse>(`/agent/conversations/${id}`, t); if (tokenRef.current !== t) return; setThread(data); clearScope('thread'); }
+    catch (e) { if (tokenRef.current === t) fail('thread', e); }
+    finally { setLoading((s) => ({ ...s, thread: false })); }
+  }, [fail, clearScope]);
+  const loadLeads = useCallback(async () => {
+    const t = tokenRef.current; if (!t) return;
+    setLoading((s) => ({ ...s, leads: true }));
+    try { const data = await api<LeadListResponse>('/agent/leads', t); if (tokenRef.current !== t) return; setLeads(data); clearScope('leads'); }
+    catch (e) { if (tokenRef.current === t) fail('leads', e); }
+    finally { setLoading((s) => ({ ...s, leads: false })); }
+  }, [fail, clearScope]);
+  const loadKb = useCallback(async () => {
+    const t = tokenRef.current; if (!t) return;
+    setLoading((s) => ({ ...s, kb: true }));
+    try { const data = await api<KbListResponse>('/agent/kb-documents', t); if (tokenRef.current !== t) return; setKb(data); clearScope('kb'); }
+    catch (e) { if (tokenRef.current === t) fail('kb', e); }
+    finally { setLoading((s) => ({ ...s, kb: false })); }
+  }, [fail, clearScope]);
+
+  const retry = useCallback(() => {
+    const scope = error?.scope;
+    if (scope === 'list') void loadList();
+    else if (scope === 'thread') { const id = selectedRef.current; if (id) void loadThread(id); else setError(null); }
+    else if (scope === 'leads') void loadLeads();
+    else if (scope === 'kb') void loadKb();
+    else setError(null);
+  }, [error, loadList, loadThread, loadLeads, loadKb]);
+
   useEffect(() => { void loadList(); }, [loadList, token]);
   useEffect(() => { if (page === 'leads') void loadLeads(); if (page === 'kb') void loadKb(); }, [page, loadLeads, loadKb, token]);
   useEffect(() => { setKbSel(0); }, [kb]);
@@ -118,10 +213,21 @@ export default function AdminPage() {
 
   const selectedItem = useMemo(() => list?.items.find((x) => x.id === selectedId) || null, [list, selectedId]);
 
-  async function login(e: React.FormEvent) { e.preventDefault(); setLoginError(null); const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }); if (!res.ok) { setLoginError('Credenciales inválidas'); return; } const data = await res.json(); window.localStorage.setItem('chatbot-admin-token', data.token); setToken(data.token); }
-  async function take() { if (!token || !selectedId) return; setBusy(true); try { setThread(await api<ThreadResponse>(`/agent/conversations/${selectedId}/take`, token, { method: 'POST' })); await loadList(); } finally { setBusy(false); } }
-  async function send() { if (!token || !selectedId || !message.trim()) return; setBusy(true); try { await api<void>(`/agent/conversations/${selectedId}/messages`, token, { method: 'POST', body: JSON.stringify({ message }) }); setMessage(''); await loadThread(selectedId); await loadList(); } finally { setBusy(false); } }
-  async function close() { if (!token || !selectedId) return; setBusy(true); try { await api<void>(`/agent/conversations/${selectedId}/close`, token, { method: 'POST' }); await loadThread(selectedId); await loadList(); } finally { setBusy(false); } }
+  async function login(e: React.FormEvent) {
+    e.preventDefault(); setLoginError(null);
+    let res: Response;
+    try { res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }); }
+    catch { setLoginError('No se pudo conectar con el servidor. Intenta de nuevo.'); return; }
+    if (!res.ok) { setLoginError(res.status === 401 ? 'Credenciales inválidas' : `No se pudo iniciar sesión (HTTP ${res.status})`); return; }
+    const data = await res.json().catch(() => null) as { token?: string } | null;
+    if (!data?.token) { setLoginError('El servidor no devolvió un token válido.'); return; }
+    window.localStorage.setItem('chatbot-admin-token', data.token);
+    setError(null);
+    setToken(data.token);
+  }
+  async function take() { if (!token || !selectedId) return; setBusy(true); try { setThread(await api<ThreadResponse>(`/agent/conversations/${selectedId}/take`, token, { method: 'POST' })); clearScope('action'); await loadList(); } catch (e) { fail('action', e); } finally { setBusy(false); } }
+  async function send() { if (!token || !selectedId || !message.trim()) return; setBusy(true); try { await api<void>(`/agent/conversations/${selectedId}/messages`, token, { method: 'POST', body: JSON.stringify({ message }) }); setMessage(''); clearScope('action'); await loadThread(selectedId); await loadList(); } catch (e) { fail('action', e); } finally { setBusy(false); } }
+  async function close() { if (!token || !selectedId) return; setBusy(true); try { await api<void>(`/agent/conversations/${selectedId}/close`, token, { method: 'POST' }); clearScope('action'); await loadThread(selectedId); await loadList(); } catch (e) { fail('action', e); } finally { setBusy(false); } }
 
   if (!token) return (
     <main className="login">
@@ -176,6 +282,8 @@ export default function AdminPage() {
         </div>
       )}
 
+      {error && <ErrorBanner error={error} onRetry={retry} onDismiss={() => setError(null)} />}
+
       {page === 'inbox' && (
         <>
           <div className="hdr">
@@ -184,7 +292,7 @@ export default function AdminPage() {
               <h1 className="ttl">Conversaciones</h1>
               <p className="sub">Todo lo que entra por la landing, Facebook e Instagram, calificado por el bot.</p>
             </div>
-            <button className="ghost" onClick={() => void loadList()}>↻ Actualizar</button>
+            <button className="ghost" disabled={loading.list} onClick={() => void loadList()}>{loading.list ? '↻ Actualizando…' : '↻ Actualizar'}</button>
           </div>
           <div className="kpis">
             <div className="kpi"><div className="kv">{counts?.waiting ?? list?.kpis?.esperan ?? '—'}</div><div className="kl">Esperan agente</div></div>
@@ -194,12 +302,12 @@ export default function AdminPage() {
           </div>
           <div className="tabs">
             {TABS.map((t) => (
-              <button key={t.key} className={t.key === tab ? 'tab ton' : 'tab'} onClick={() => setTab(t.key)}>{t.label}<span className="tct">{counts?.[t.key] ?? 0}</span></button>
+              <button key={t.key} className={t.key === tab ? 'tab ton' : 'tab'} onClick={() => setTab(t.key)}>{t.label}<span className="tct">{counts ? counts[t.key] : '—'}</span></button>
             ))}
             <span className="tsep"></span>
-            <button className={chf === 'all' ? 'tab ton' : 'tab'} onClick={() => setChf('all')}>Todos<span className="tct">{allItems.length}</span></button>
+            <button className={chf === 'all' ? 'tab ton' : 'tab'} onClick={() => setChf('all')}>Todos<span className="tct">{list ? allItems.length : '—'}</span></button>
             {CHFS.map((f) => (
-              <button key={f} className={chf === f ? 'tab ton' : 'tab'} onClick={() => setChf(f)}>{f}<span className="tct">{allItems.filter((c) => channelLabel(c.channel) === f).length}</span></button>
+              <button key={f} className={chf === f ? 'tab ton' : 'tab'} onClick={() => setChf(f)}>{f}<span className="tct">{list ? allItems.filter((c) => channelLabel(c.channel) === f).length : '—'}</span></button>
             ))}
           </div>
           <div className="main">
@@ -222,7 +330,10 @@ export default function AdminPage() {
                     </div>
                   );
                 })}
-                {items.length === 0 && <div className="cnote" style={{ borderTop: 0 }}>Sin conversaciones en esta vista.</div>}
+                {/* list === null significa "no cargó", no "no hay": nunca se anuncia vacío sin respuesta. */}
+                {!list
+                  ? <div className="cnote" style={{ borderTop: 0 }}>{loading.list ? 'Cargando conversaciones…' : 'No se pudieron cargar las conversaciones. Usa ↻ Actualizar para reintentar.'}</div>
+                  : items.length === 0 && <div className="cnote" style={{ borderTop: 0 }}>Sin conversaciones en esta vista.</div>}
               </div>
             </div>
 
@@ -270,7 +381,9 @@ export default function AdminPage() {
                   )}
                 </>
               ) : (
-                <div className="cnote" style={{ margin: 'auto', border: 0 }}>Selecciona una conversación para ver el hilo.</div>
+                <div className="cnote" style={{ margin: 'auto', border: 0 }}>
+                  {!selectedId ? 'Selecciona una conversación para ver el hilo.' : loading.thread ? 'Cargando el hilo…' : 'No se pudo cargar el hilo. Usa ↻ Reintentar.'}
+                </div>
               )}
             </div>
 
@@ -306,7 +419,7 @@ export default function AdminPage() {
               <h1 className="ttl">Leads</h1>
               <p className="sub">Prospectos capturados por el bot en la conversación. Clic en un lead abre su conversación.</p>
             </div>
-            <button className="ghost" onClick={() => void loadLeads()}>↻ Actualizar</button>
+            <button className="ghost" disabled={loading.leads} onClick={() => void loadLeads()}>{loading.leads ? '↻ Actualizando…' : '↻ Actualizar'}</button>
           </div>
           <div className="kpis">
             <div className="kpi"><div className="kv">{leads?.kpis.total ?? '—'}</div><div className="kl">Total</div></div>
@@ -333,7 +446,9 @@ export default function AdminPage() {
                     </div>
                   );
                 })}
-                {leads && leads.items.length === 0 && <div className="cnote" style={{ borderTop: 0 }}>Aún no hay leads capturados.</div>}
+                {!leads
+                  ? <div className="cnote" style={{ borderTop: 0 }}>{loading.leads ? 'Cargando leads…' : 'No se pudieron cargar los leads. Usa ↻ Actualizar para reintentar.'}</div>
+                  : leads.items.length === 0 && <div className="cnote" style={{ borderTop: 0 }}>Aún no hay leads capturados.</div>}
               </div>
             </div>
           </div>
@@ -354,9 +469,9 @@ export default function AdminPage() {
             <div>
               <div className="kick">Plataforma · Conocimiento</div>
               <h1 className="ttl">Base de conocimiento</h1>
-              <p className="sub">Lo que el bot sabe responder. {kb?.total ?? 0} documentos · {kb?.chunks ?? 0} fragmentos indexados · se actualiza sin tocar código.</p>
+              <p className="sub">Lo que el bot sabe responder. {kb?.total ?? '—'} documentos · {kb?.chunks ?? '—'} fragmentos indexados · se actualiza sin tocar código.</p>
             </div>
-            <button className="ghost" onClick={() => void loadKb()}>↻ Actualizar</button>
+            <button className="ghost" disabled={loading.kb} onClick={() => void loadKb()}>{loading.kb ? '↻ Actualizando…' : '↻ Actualizar'}</button>
           </div>
           <div className="main" style={{ gridTemplateColumns: '340px 1fr' }}>
             <div className="pane">
@@ -373,7 +488,9 @@ export default function AdminPage() {
                     </div>
                   </div>
                 ))}
-                {kb && kbDocs.length === 0 && <div className="cnote" style={{ borderTop: 0 }}>Aún no hay documentos en la base de conocimiento.</div>}
+                {!kb
+                  ? <div className="cnote" style={{ borderTop: 0 }}>{loading.kb ? 'Cargando documentos…' : 'No se pudo cargar la base de conocimiento. Usa ↻ Actualizar para reintentar.'}</div>
+                  : kbDocs.length === 0 && <div className="cnote" style={{ borderTop: 0 }}>Aún no hay documentos en la base de conocimiento.</div>}
               </div>
             </div>
             <div className="pane">
@@ -390,7 +507,9 @@ export default function AdminPage() {
                   </div>
                 </div>
               ) : (
-                <div className="cnote" style={{ margin: 'auto', border: 0 }}>Selecciona un documento para ver su contenido.</div>
+                <div className="cnote" style={{ margin: 'auto', border: 0 }}>
+                  {!kb ? (loading.kb ? 'Cargando documentos…' : 'No se pudo cargar la base de conocimiento.') : 'Selecciona un documento para ver su contenido.'}
+                </div>
               )}
             </div>
           </div>
