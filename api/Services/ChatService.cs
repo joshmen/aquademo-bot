@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -108,6 +109,34 @@ public class ChatService
         // cotizar/agendar, crea/actualiza el lead aunque no haya clic explicito en handoff.
         await TryAutoCaptureLeadAsync(conv, message, ct);
 
+        // HANDOFF EXPLICITO POR TEXTO ("quiero hablar con un asesor humano").
+        // Se evalua ANTES del RAG: pedir un humano no es una pregunta que el bot deba responder.
+        // La conversacion pasa a Waiting y aparece en la bandeja del agente, igual que con el boton.
+        if (WantsHuman(message))
+        {
+            var at = DateTime.UtcNow;
+            MarkWaiting(conv, at);
+            await UpsertLeadAsync(conv,
+                name: null, email: null, phone: null, company: null, companySize: null,
+                message: null, intent: null, reason: "explicit_message", consent: false);
+
+            const string ack = "Claro, te paso con un asesor. En breve continuamos por aquí.";
+            _db.Messages.Add(new ChatMessage
+            {
+                ConversationId = conv.Id, Role = MessageRole.Bot, Content = ack, CreadoEn = at
+            });
+            await _db.SaveChangesAsync(ct);
+            await PublishWaitingAsync(conv, at, ct);
+
+            foreach (var part in ChunkForTyping(ack))
+            {
+                ct.ThrowIfCancellationRequested();
+                yield return ChatJson.S(new { delta = part });
+            }
+            yield return ChatJson.S(new { done = true, handoff = true, handoffStatus = "waiting" });
+            yield break;
+        }
+
         // RAG: recuperar contexto.
         var hits = await SearchKbAsync(safeMessage, ct);
         var topScore = hits.Count > 0 ? hits[0].Score : 0.0;
@@ -189,6 +218,21 @@ public class ChatService
     public async Task RequestHandoffAsync(Conversation conv, HandoffRequest body, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
+        MarkWaiting(conv, now);
+
+        var reason = string.IsNullOrWhiteSpace(body.Reason) ? "explicit" : body.Reason;
+        await UpsertLeadAsync(conv,
+            name: body.Lead?.Nombre, email: body.Lead?.Email, phone: body.Lead?.Telefono,
+            company: null, companySize: null, message: body.Lead?.Mensaje,
+            intent: null, reason: reason, consent: body.Consent);
+
+        await _db.SaveChangesAsync(ct);
+        await PublishWaitingAsync(conv, now, ct);
+    }
+
+    /// <summary>Deja la conversacion en espera de asesor y anota el rastro de sistema. No persiste.</summary>
+    private void MarkWaiting(Conversation conv, DateTime now)
+    {
         conv.Status = ConversationStatus.Waiting;
         // Libera el lock human: si un agente estaba activo y el visitante re-solicita asesor,
         // no dejar Waiting+Mode=Human (estado zombie que silencia al bot sin agente asignado).
@@ -202,15 +246,11 @@ public class ChatService
             ConversationId = conv.Id, Role = MessageRole.System,
             Content = "El visitante solicito hablar con un asesor.", CreadoEn = now
         });
+    }
 
-        var reason = string.IsNullOrWhiteSpace(body.Reason) ? "explicit" : body.Reason;
-        await UpsertLeadAsync(conv,
-            name: body.Lead?.Nombre, email: body.Lead?.Email, phone: body.Lead?.Telefono,
-            company: null, companySize: null, message: body.Lead?.Mensaje,
-            intent: null, reason: reason, consent: body.Consent);
-
-        await _db.SaveChangesAsync(ct);
-
+    /// <summary>Avisa al visitante (SSE) y a la bandeja de agentes (SignalR + correo).</summary>
+    private async Task PublishWaitingAsync(Conversation conv, DateTime now, CancellationToken ct)
+    {
         _reg.Publish(conv.Id, new VisitorEvent("system", "Te estamos pasando con un asesor. En breve te atienden."));
         await _hub.Clients.Group("agents")
             .SendAsync("InboxWaiting", new { conversationId = conv.Id, publicId = conv.PublicId, at = now }, ct);
@@ -337,6 +377,60 @@ public class ChatService
     {
         var m = NameRx.Match(text);
         return m.Success ? m.Groups[1].Value.Trim() : null;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Deteccion de handoff explicito: el visitante pide expresamente un humano.
+    // Tres formas, evaluadas sobre el texto normalizado (minusculas, sin acentos):
+    //   1. verbo de contacto + sustantivo humano  -> "quiero hablar con un asesor"
+    //   2. verbo de deseo + sustantivo inequivoco -> "necesito un asesor"
+    //   3. frase hecha                            -> "asesor humano", "persona real"
+    // "persona"/"alguien" solo cuentan en la forma 1: son ambiguos en este dominio
+    // ("cotizar para 8 personas" no es una peticion de handoff).
+    // ─────────────────────────────────────────────────────────────────────────
+    private const string ContactVerb =
+        @"hablar|hable|hablen|platicar|chatear|comunicar(?:me|nos)?|contactar(?:me|nos)?|conectar(?:me|nos)?|" +
+        @"atender(?:me|nos)?|atienda|atiendan|pas(?:a|as|ar|arme|ame|en|enme)|transferir(?:me)?|derivar(?:me)?";
+    private const string DesireVerb = @"quiero|necesito|deseo|quisiera|requiero|dame|mandame|manden";
+    private const string StrongNoun =
+        @"asesor(?:es|a|as)?|agente(?:s)?|ejecutiv[oa]s?|representante(?:s)?|operador(?:a|es|as)?|" +
+        @"human[oa]s?|vendedor(?:a|es|as)?";
+    private const string WeakNoun = @"persona|alguien";
+
+    private static readonly Regex ContactHumanRx = new(
+        $@"\b(?:{ContactVerb})\b[^.?!]{{0,30}}?\b(?:{StrongNoun}|{WeakNoun})\b", RegexOptions.Compiled);
+
+    private static readonly Regex DesireHumanRx = new(
+        $@"\b(?:{DesireVerb})\b[^.?!]{{0,30}}?\b(?:{StrongNoun})\b", RegexOptions.Compiled);
+
+    private static readonly Regex HumanPhraseRx = new(
+        @"\b(?:asesor|agente|ejecutivo|representante|operador|vendedor)\s+human[oa]\b|" +
+        @"\bpersona\s+real\b|\bser\s+human[oa]\b|\bhumano\s+real\b", RegexOptions.Compiled);
+
+    // Negacion acotada: solo "no <verbo de deseo>" y "sin <sustantivo humano>".
+    // Un patron mas amplio marcaria como negativo "sin costo, quiero un asesor".
+    private static readonly Regex HandoffNegationRx = new(
+        @"\bno\s+(?:quiero|necesito|deseo|quisiera|hace falta)\b|" +
+        @"\bsin\s+(?:asesor|agente|human[oa]|persona)\b",
+        RegexOptions.Compiled);
+
+    /// <summary>El texto del visitante pide explicitamente atencion humana.</summary>
+    internal static bool WantsHuman(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var t = Normalize(text);
+        if (HandoffNegationRx.IsMatch(t)) return false;
+        return ContactHumanRx.IsMatch(t) || DesireHumanRx.IsMatch(t) || HumanPhraseRx.IsMatch(t);
+    }
+
+    /// <summary>Minusculas sin diacriticos: "podría" -> "podria", "Asesor" -> "asesor".</summary>
+    private static string Normalize(string text)
+    {
+        var decomposed = text.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(decomposed.Length);
+        foreach (var ch in decomposed)
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark) sb.Append(ch);
+        return sb.ToString().Normalize(NormalizationForm.FormC);
     }
 
     private static string? DetectIntent(string text)

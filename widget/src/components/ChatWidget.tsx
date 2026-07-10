@@ -17,6 +17,11 @@ const BRAND = 'AquaDemo';
 type Role = 'visitor' | 'bot' | 'agent' | 'system';
 interface Msg { id: string; role: Role; text: string; }
 
+// Fase del handoff. 'waiting' = la conversacion ya esta en la bandeja del asesor pero
+// nadie la ha tomado; 'joined' = un asesor ya escribio. Nunca retrocede.
+type Handoff = 'none' | 'waiting' | 'joined';
+const HANDOFF_RANK: Record<Handoff, number> = { none: 0, waiting: 1, joined: 2 };
+
 let _seq = 0;
 const nextId = () => `m${++_seq}`;
 
@@ -40,12 +45,17 @@ export function ChatWidget({ open = true, embed = false, onClose }: { open?: boo
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
-  const [agentJoined, setAgentJoined] = useState(false);
+  const [handoff, setHandoff] = useState<Handoff>('none');
   const subRef = useRef<ReceiveSubscription | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const seenIncomingRef = useRef<Set<number>>(new Set());
   const lastIncomingIdRef = useRef<number | undefined>(undefined);
+
+  // Solo avanza la fase: un mensaje de sistema tardío no debe degradar 'joined' a 'waiting'.
+  const advanceHandoff = useCallback((next: Handoff) => {
+    setHandoff((cur) => (HANDOFF_RANK[next] > HANDOFF_RANK[cur] ? next : cur));
+  }, []);
 
   const handleIncoming = useCallback((ev: ReceiveEvent) => {
     if (typeof ev.messageId === 'number') {
@@ -54,17 +64,17 @@ export function ChatWidget({ open = true, embed = false, onClose }: { open?: boo
       seenIncomingRef.current.add(ev.messageId);
     }
     if (ev.type === 'agent_message') {
-      setAgentJoined(true);
+      advanceHandoff('joined');
       setMsgs((m) => [...m, { id: nextId(), role: 'agent', text: ev.text ?? '' }]);
     } else if (ev.type === 'bot_message') {
       setMsgs((m) => [...m, { id: nextId(), role: 'bot', text: ev.text ?? '' }]);
     } else if (ev.type === 'system') {
-      if (ev.text?.toLowerCase().includes('asesor')) setAgentJoined(true);
+      if (ev.text?.toLowerCase().includes('asesor')) advanceHandoff('waiting');
       setMsgs((m) => [...m, { id: nextId(), role: 'system', text: ev.text ?? '' }]);
     } else if (ev.type === 'closed') {
       setMsgs((m) => [...m, { id: nextId(), role: 'system', text: 'La conversación se cerró.' }]);
     }
-  }, []);
+  }, [advanceHandoff]);
 
   // Avisa al loader del iframe (embed.js) para redimensionar según abierto/cerrado.
   useEffect(() => {
@@ -131,7 +141,11 @@ export function ChatWidget({ open = true, embed = false, onClose }: { open?: boo
     setMsgs((m) => [...m, { id: botId, role: 'bot', text: '' }]);
     await sendMessage(publicId, text, {
       onToken: (delta) => setMsgs((m) => m.map((x) => (x.id === botId ? { ...x, text: x.text + delta } : x))),
-      onDone: () => setSending(false),
+      onDone: (info) => {
+        setSending(false);
+        // El backend detectó una petición explícita de asesor y ya movió la conversación a la bandeja.
+        if (info.handoffStatus === 'waiting') advanceHandoff('waiting');
+      },
       onError: (err) => {
         const rateLimited = err instanceof ChatHttpError && err.status === 429;
         const text = rateLimited
@@ -141,7 +155,7 @@ export function ChatWidget({ open = true, embed = false, onClose }: { open?: boo
         setSending(false);
       },
     });
-  }, [publicId, sending]);
+  }, [publicId, sending, advanceHandoff]);
 
   const send = useCallback(() => { const el = inputRef.current; const v = el ? el.value : draft; void sendText(v); }, [draft, sendText]);
   const onKey = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); send(); } };
@@ -149,13 +163,17 @@ export function ChatWidget({ open = true, embed = false, onClose }: { open?: boo
     if (!publicId) return;
     try {
       await requestHandoff(publicId);
+      advanceHandoff('waiting');
       setMsgs((m) => [...m, { id: nextId(), role: 'system', text: 'Te estamos pasando con un asesor…' }]);
     } catch {
       setMsgs((m) => [...m, { id: nextId(), role: 'system', text: 'No se pudo solicitar un asesor.' }]);
     }
-  }, [publicId]);
+  }, [publicId, advanceHandoff]);
 
-  const showChips = !agentJoined && msgs.length <= 1 && !sending && !!publicId;
+  const showChips = handoff === 'none' && msgs.length <= 1 && !sending && !!publicId;
+  const status = handoff === 'joined' ? 'Asesor conectado'
+    : handoff === 'waiting' ? 'Esperando a un asesor…'
+    : 'Respuesta automática activa';
 
   return (
     <div className="wbx" data-screen-label="Cajita del bot">
@@ -166,7 +184,7 @@ export function ChatWidget({ open = true, embed = false, onClose }: { open?: boo
           <div>
             <div className="wkick">Asistente de cotización</div>
             <div className="wname">{BRAND}</div>
-            <div className="wst"><span className="wdot"></span>{agentJoined ? 'Asesor conectado' : 'Respuesta automática activa'}</div>
+            <div className="wst"><span className="wdot"></span>{status}</div>
           </div>
         </div>
         <div className="wqi"><span className="wq">Precio</span><span className="wq">Zona</span><span className="wq">Agenda</span></div>
@@ -199,7 +217,7 @@ export function ChatWidget({ open = true, embed = false, onClose }: { open?: boo
             ))}
           </div>
         )}
-        {!agentJoined && (
+        {handoff === 'none' && (
           <button className="whum" onClick={askHuman}>Hablar con una persona</button>
         )}
         <div className="wcomp">
