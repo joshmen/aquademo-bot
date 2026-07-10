@@ -54,6 +54,8 @@ export interface ChatLead {
 export interface SendDoneInfo {
   sources?: ChatSource[];
   handoff?: boolean;
+  /** "waiting" cuando el backend ya movio la conversacion a la bandeja del asesor. */
+  handoffStatus?: "waiting";
 }
 
 export interface SendCallbacks {
@@ -273,6 +275,9 @@ export async function sendMessage(
         }
         if (typeof obj.handoff === "boolean") {
           doneInfo.handoff = obj.handoff;
+        }
+        if (obj.handoffStatus === "waiting") {
+          doneInfo.handoffStatus = "waiting";
         }
         if (obj.done === true || obj.finished === true) {
           onDone?.(doneInfo);

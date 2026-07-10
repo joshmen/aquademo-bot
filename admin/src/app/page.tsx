@@ -3,170 +3,119 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as signalR from '@microsoft/signalr';
 
-type InboxStatus = 'waiting' | 'bot' | 'active' | 'closed';
-type InboxRole = 'visitor' | 'bot' | 'agent' | 'system';
-type InboxTab = 'waiting' | 'active' | 'all' | 'closed';
-type InboxChannel = 'web' | 'whatsapp' | 'facebook' | 'instagram';
-type ChannelLabel = 'Web' | 'WhatsApp' | 'Facebook' | 'Instagram';
-type AdminPageKey = 'inbox' | 'leads' | 'cot' | 'ag' | 'rec' | 'rep' | 'kb' | 'ch' | 'cfg';
+import {
+  api, ApiError, CHATBOT_URL, LANDING_URL,
+  type BotSettingsDto, type ChannelLabel, type EquipmentListResponse, type InboxListResponse,
+  type InboxTab, type KbListResponse, type LeadListResponse, type QuoteListResponse,
+  type ReportsResponse, type TechnicianDto, type ThreadResponse, type VisitDto, type VisitListResponse,
+} from '@/lib/api';
+import {
+  CHANNEL_FILTERS, LEAD_STATUS, QUOTE_STATUS, STATUS,
+  capitalize, channelLabel, chx, displayName, dueLabel, initials, isoToShort, isWebChannel, placeLabel, relative,
+} from '@/lib/format';
+import { addMonths, MONTHS, todayIso } from '@/lib/calendar';
 
-type InboxItem = { id: number; publicId: string; status: InboxStatus; channel: InboxChannel; visitorName: string | null; originPage: string | null; unreadForAgent: number; lastMessage: string | null; lastVisitorAt: string | null; creadoEn: string; hasLead: boolean; };
-type InboxListResponse = { items: InboxItem[]; counts: Record<InboxTab, number>; kpis: { hoy: number; esperan: number; activas: number; resueltasBotPct: number }; };
-type ThreadMessage = { id: number; role: InboxRole; content: string; creadoEn: string; confidence: number | null; agentId: string | null };
-type ThreadResponse = { id: number; publicId: string; status: InboxStatus; channel: InboxChannel; taken: boolean; assignedAgentId: string | null; visitorName: string | null; visitorEmail: string | null; originPage: string | null; messages: ThreadMessage[]; lead: { name: string | null; email: string | null; phone: string | null; reason: string | null; consent: boolean } | null; };
+import { AgendaCalendar } from '@/components/AgendaCalendar';
+import { Drop, IconCalendar, IconHeadset, IconQuote } from '@/components/Icons';
+import { EquipmentModal, type EquipmentDraft } from '@/components/EquipmentModal';
+import { KbDocModal, type KbDocDraft } from '@/components/KbDocModal';
+import { QuoteModal, type QuoteDraftLine } from '@/components/QuoteModal';
+import { ScheduleModal, type VisitDraft } from '@/components/ScheduleModal';
+import { WidgetPreview } from '@/components/WidgetPreview';
 
-const CHATBOT_URL = (process.env.NEXT_PUBLIC_CHATBOT_URL || 'http://localhost:1054').replace(/\/+$/, '');
-const LANDING_URL = (process.env.NEXT_PUBLIC_LANDING_URL || 'http://localhost:1084').replace(/\/+$/, '');
+type AdminPageKey = 'inbox' | 'leads' | 'ag' | 'cot' | 'rec' | 'rep' | 'kb' | 'ch' | 'cfg';
 
-const TABS: { key: InboxTab; label: string }[] = [{ key: 'waiting', label: 'Esperan agente' }, { key: 'active', label: 'Activas' }, { key: 'all', label: 'Todas' }, { key: 'closed', label: 'Cerradas' }];
+const TABS: { key: InboxTab; label: string }[] = [
+  { key: 'waiting', label: 'Esperan agente' },
+  { key: 'active', label: 'Activas' },
+  { key: 'all', label: 'Todas' },
+  { key: 'closed', label: 'Cerradas' },
+];
 
 // La barra superior agrupa páginas; el grupo activo despliega su subnavegación.
+// El recorrido completo es: Bandeja · Leads · Agenda · Cotizaciones · Mantenimiento ·
+// Reportes · Base de conocimiento · Canales · Configuración.
 const NAV: { key: string; label: string; pages: AdminPageKey[] }[] = [
   { key: 'inbox', label: 'Bandeja', pages: ['inbox'] },
-  { key: 'ventas', label: 'Ventas', pages: ['leads', 'cot', 'ag', 'rec'] },
+  { key: 'ventas', label: 'Ventas', pages: ['leads', 'ag', 'cot', 'rec'] },
   { key: 'rep', label: 'Reportes', pages: ['rep'] },
   { key: 'bot', label: 'Bot', pages: ['kb', 'ch', 'cfg'] },
 ];
-const SUBLBL: Record<string, string> = { leads: 'Leads', cot: 'Cotizaciones', ag: 'Agenda', rec: 'Mantenimiento', kb: 'Base de conocimiento', ch: 'Canales', cfg: 'Configuración' };
-
-type LeadItem = { id: number; conversationId: number | null; name: string | null; email: string | null; phone: string | null; company: string | null; companySize: string | null; message: string | null; intent: string | null; reason: string | null; source: string | null; consent: boolean; creadoEn: string; actualizadoEn: string | null; channel: string | null; status: string | null; originPage: string | null; };
-type LeadKpis = { total: number; conContacto: number; conConsentimiento: number; hoy: number; semana: number };
-type LeadListResponse = { items: LeadItem[]; kpis: LeadKpis };
-type KbDoc = { id: number; slug: string; title: string; category: string | null; content: string; activo: boolean; chunkCount: number; creadoEn: string; actualizadoEn: string | null };
-type KbListResponse = { items: KbDoc[]; total: number; activos: number; chunks: number };
-
-const STATUS: Record<InboxStatus, { lbl: string; c: string }> = {
-  waiting: { lbl: 'Espera asesor', c: 'warn' },
-  bot: { lbl: 'Con el bot', c: 'infb' },
-  active: { lbl: 'En vivo', c: 'okb' },
-  closed: { lbl: 'Cerrada', c: 'mutb' },
+const SUBLBL: Record<AdminPageKey, string> = {
+  inbox: 'Bandeja', leads: 'Leads', ag: 'Agenda', cot: 'Cotizaciones', rec: 'Mantenimiento',
+  rep: 'Reportes', kb: 'Base de conocimiento', ch: 'Canales', cfg: 'Configuración',
 };
 
-// Color de canal: chip de la lista, y color/letra del badge sobre el avatar.
-const CHX: Record<ChannelLabel, { chip: string; b: string; t: string }> = {
-  WhatsApp: { chip: 'cwa', b: 'bwa', t: 'W' },
-  Facebook: { chip: 'cfb', b: 'bfb', t: 'F' },
-  Instagram: { chip: 'cig', b: 'bgi', t: 'I' },
-  Web: { chip: 'cwe', b: 'bwe', t: '/' },
-};
-const CHFS: ChannelLabel[] = ['WhatsApp', 'Facebook', 'Instagram', 'Web'];
+const TONES = [
+  { k: 'cercano', lbl: 'Cercano' },
+  { k: 'neutral', lbl: 'Neutral' },
+  { k: 'formal', lbl: 'Formal' },
+];
 
-const TONES = [{ k: 'cercano', lbl: 'Cercano' }, { k: 'neutral', lbl: 'Neutral' }, { k: 'formal', lbl: 'Formal' }];
-type CfgSwKey = 'afterHours' | 'askPhone' | 'handoff' | 'calc';
-const CFGSW: { k: CfgSwKey; n: string; d: string }[] = [
+/** Solo los interruptores booleanos de la configuración. */
+type BoolSetting = 'afterHours' | 'askPhone' | 'handoff' | 'calc';
+
+const CFG_SWITCHES: { k: BoolSetting; n: string; d: string }[] = [
   { k: 'afterHours', n: 'Responder fuera de horario', d: 'El bot atiende de noche y fines de semana; el asesor retoma al día siguiente.' },
   { k: 'askPhone', n: 'Pedir teléfono antes de cotizar', d: 'No se genera cotización sin un número de contacto.' },
   { k: 'handoff', n: 'Ofrecer pasar con una persona', d: 'Muestra el botón de asesor humano en todo momento.' },
   { k: 'calc', n: 'Calculadora de garrafones', d: 'Convierte el consumo semanal en gasto mensual durante el chat.' },
 ];
-const PRICERULES = [
+
+/**
+ * `{ ...s, [k]: v }` con `k` de tipo unión no conserva el tipo del objeto en TS.
+ * Copiar y luego asignar por índice sí, porque todas las claves de `BoolSetting`
+ * son `boolean`.
+ */
+function toggleBool(s: BotSettingsDto, k: BoolSetting): BotSettingsDto {
+  const next: BotSettingsDto = { ...s };
+  next[k] = !s[k];
+  return next;
+}
+
+const PRICE_RULES = [
   { k: 'never', n: 'Nunca dar cifras', d: 'El bot explica que el técnico confirma el precio instalado y captura los datos.' },
   { k: 'ranges', n: 'Dar rangos orientativos', d: 'El bot comparte rangos del catálogo y aclara que el precio final lo confirma el asesor.' },
 ];
 
-const TECS = [
-  { name: 'Luis Moreno', role: 'Instalaciones', zone: 'Zona Centro', on: true },
-  { name: 'Ramón Sáter', role: 'Ósmosis y luz UV', zone: 'Zona Norte', on: false },
-  { name: 'Diego Parra', role: 'Mantenimiento', zone: 'Foráneas', on: true },
-  { name: 'Iván Cota', role: 'Instalaciones', zone: 'Zona Sur', on: true },
-];
+type Scope = 'list' | 'thread' | 'leads' | 'kb' | 'crm' | 'action';
+type AppError = { scope: Scope; status: number | null; message: string };
 
-const MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const WD_LONG = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-
-// ── Datos de demostración ──
-// Agenda, cotizaciones, mantenimiento, reportes y configuración no tienen endpoint
-// en la API: son las vistas de demo del diseño. Cada pantalla lo dice en su copy.
-type VisitSt = 'ok' | 'pend' | 'mant';
-type Visit = { date: Date; h: string; name: string; what: string; zone: string; tec: string; st: VisitSt };
-const VISIT_SEED: { off: number; h: string; name: string; what: string; zone: string; tec: string; st: VisitSt }[] = [
-  { off: 0, h: '10:00', name: 'Jorge R.', what: 'Instalación Purikor 5 etapas', zone: 'Villa Bonita', tec: 'Luis Moreno', st: 'ok' },
-  { off: 0, h: '17:00', name: 'María G.', what: 'Cambio de filtros Purikor', zone: 'Col. Centro', tec: 'Luis Moreno', st: 'pend' },
-  { off: 1, h: '11:00', name: 'Roberto S.', what: 'Instalación 5 etapas · oficina', zone: 'Col. Norte', tec: 'Ramón Sáter', st: 'ok' },
-  { off: 1, h: '16:00', name: 'Carmen V.', what: 'Grifo + instalación', zone: 'Col. Cortinas', tec: 'Luis Moreno', st: 'pend' },
-  { off: 2, h: '09:30', name: 'Consultorio Dra. Peña', what: 'Mantenimiento · lámpara UV', zone: 'Col. Centro', tec: 'Ramón Sáter', st: 'mant' },
-  { off: 3, h: '10:00', name: 'Karla P.', what: 'Visita de cobertura', zone: 'Esperanza', tec: 'Ramón Sáter', st: 'pend' },
-];
-
-type QuoteSt = 'env' | 'vis' | 'acc' | 'ven';
-const QST: Record<QuoteSt, { c: string; lbl: string }> = {
-  env: { c: 'infb', lbl: 'Enviada' },
-  vis: { c: 'warn', lbl: 'Vista · sin respuesta' },
-  acc: { c: 'okb', lbl: 'Aceptada' },
-  ven: { c: 'mutb', lbl: 'Vencida' },
+const SESSION_EXPIRED = 'Tu sesión expiró, vuelve a iniciar sesión';
+const SCOPE_LABEL: Record<Scope, string> = {
+  list: 'No se pudieron cargar las conversaciones',
+  thread: 'No se pudo cargar el hilo',
+  leads: 'No se pudieron cargar los leads',
+  kb: 'No se pudo cargar la base de conocimiento',
+  crm: 'No se pudieron cargar los datos del CRM',
+  action: 'No se pudo completar la acción',
 };
-type Cot = { folio: string; name: string; eq: string; monto: string; ch: ChannelLabel; st: QuoteSt; time: string };
-const COTS: Cot[] = [
-  { folio: 'COT-0148', name: 'Jorge R.', eq: 'Purikor 5 etapas instalado', monto: '$7,980', ch: 'Facebook', st: 'vis', time: 'hace 1 h' },
-  { folio: 'COT-0147', name: 'Roberto S.', eq: '5 etapas · oficina 8 personas', monto: '$8,450', ch: 'Web', st: 'acc', time: 'ayer' },
-  { folio: 'COT-0146', name: 'María G.', eq: 'Cambio completo de filtros', monto: '$1,350', ch: 'WhatsApp', st: 'env', time: 'ayer' },
-  { folio: 'COT-0145', name: 'Carmen V.', eq: 'Grifo potable + instalación', monto: '$1,890', ch: 'WhatsApp', st: 'env', time: 'ayer' },
-  { folio: 'COT-0143', name: 'Despacho Nogales', eq: 'Ósmosis + plan de mantenimiento', monto: '$11,200', ch: 'Web', st: 'ven', time: 'hace 6 días' },
-];
 
-type Rec = { name: string; eq: string; inst: string; last: string; due: string; dueC: string; ch: ChannelLabel; rec: string; recC: string };
-const RECS: Rec[] = [
-  { name: 'Hotel Kino', eq: '2 equipos · ósmosis inversa', inst: 'sep 2024', last: 'dic 2025', due: 'Vencido · 20 días', dueC: 'warn', ch: 'Instagram', rec: 'Enviado · sin respuesta', recC: 'warn' },
-  { name: 'María G.', eq: 'Purikor 5 etapas · casa', inst: 'jul 2025', last: 'jul 2025', due: 'Vencido · 12 meses', dueC: 'warn', ch: 'WhatsApp', rec: 'Respondió · cotizada', recC: 'okb' },
-  { name: 'Consultorio Dra. Peña', eq: 'Ósmosis + lámpara UV', inst: 'feb 2024', last: 'jul 2025', due: 'Esta semana', dueC: 'warn', ch: 'WhatsApp', rec: 'Agendado', recC: 'okb' },
-  { name: 'Fam. Gastélum', eq: 'Purikor 5 etapas · casa', inst: 'mar 2025', last: 'mar 2025', due: 'En 12 días', dueC: 'infb', ch: 'WhatsApp', rec: 'Recordatorio enviado', recC: 'infb' },
-  { name: 'Contadores Yaqui', eq: 'Ósmosis inversa · oficina', inst: 'ene 2025', last: 'ene 2026', due: 'En 3 semanas', dueC: 'infb', ch: 'Facebook', rec: 'Programado', recC: 'mutb' },
-  { name: 'Carmen V.', eq: 'Grifo + equipo existente', inst: 'jul 2026', last: 'nuevo', due: 'En 6 meses', dueC: 'okb', ch: 'WhatsApp', rec: 'Sin recordatorio aún', recC: 'mutb' },
-];
-
-const REPDAYS = [8, 11, 7, 13, 10, 4, 6, 12, 15, 11, 17, 14, 9, 19];
-const REPCH = [
-  { n: 'WhatsApp', v: 36, col: '#1FAF64' },
-  { n: 'Facebook', v: 23, col: '#1877F2' },
-  { n: 'Instagram', v: 17, col: '#C13584' },
-  { n: 'Web', v: 13, col: '#5C6B72' },
-];
-const REPFUN = [
-  { n: 'Conversaciones', v: 214, p: '100%' },
-  { n: 'Calificadas por el bot', v: 132, p: '62%' },
-  { n: 'Leads con teléfono', v: 89, p: '42%' },
-  { n: 'Cotizaciones enviadas', v: 31, p: '14%' },
-  { n: 'Ventas cerradas', v: 11, p: '5%' },
-];
-
-function Drop({ size = 20, fill = 'var(--acc)' }: { size?: number; fill?: string }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24"><path d="M12 2C12 2 5 10.2 5 15a7 7 0 0 0 14 0C19 10.2 12 2 12 2Z" style={{ fill }}></path></svg>;
-}
-function IcoUser() { return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ color: 'var(--acc)', flex: 'none' }}><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5" /></svg>; }
-function IcoCal() { return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ color: 'var(--acc)', flex: 'none' }}><rect x="3" y="4.5" width="18" height="16" rx="2" /><path d="M3 9.5h18M8 2.5v4M16 2.5v4" /></svg>; }
-function IcoSearch() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>; }
-
-function relative(value: string | null) { if (!value) return ''; const d = new Date(value); const min = Math.floor((Date.now() - d.getTime()) / 60000); if (!Number.isFinite(min) || min < 0) return 'ahora'; if (min < 1) return 'ahora'; if (min < 60) return `hace ${min} min`; const hours = Math.floor(min / 60); return hours < 24 ? `hace ${hours} h` : d.toLocaleDateString('es-MX'); }
-function channelLabel(channel?: InboxChannel | string | null): ChannelLabel { return channel === 'instagram' ? 'Instagram' : channel === 'facebook' ? 'Facebook' : channel === 'whatsapp' ? 'WhatsApp' : 'Web'; }
-function chx(channel?: InboxChannel | string | null) { return CHX[channelLabel(channel)]; }
-function initials(name?: string | null, id?: number) { if (name && name.trim()) { const p = name.trim().split(/\s+/); const s = ((p[0]?.[0] ?? '') + (p[1]?.[0] ?? '')).toUpperCase(); if (s) return s; } return `#${String(id ?? '').slice(-1) || '?'}`; }
-function tecInitials(name: string) { const p = name.trim().split(/\s+/); return ((p[0]?.[0] ?? '') + (p[1]?.[0] ?? '')).toUpperCase(); }
-function sameDay(a: Date, b: Date) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
-function addDays(d: Date, n: number) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
-function startOfDay(d: Date) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
-// 42 celdas: relleno del mes anterior, el mes en curso, y relleno del siguiente.
-function monthGrid(year: number, month: number) {
-  const start = new Date(year, month, 1).getDay();
-  const dim = new Date(year, month + 1, 0).getDate();
-  const cells: { date: Date; out: boolean }[] = [];
-  for (let i = 0; i < start; i++) cells.push({ date: new Date(year, month, i - start + 1), out: true });
-  for (let d = 1; d <= dim; d++) cells.push({ date: new Date(year, month, d), out: false });
-  let n = 1;
-  while (cells.length < 42) cells.push({ date: new Date(year, month + 1, n++), out: true });
-  return cells;
+function ErrorBanner({ error, onRetry, onDismiss }: { error: AppError; onRetry: () => void; onDismiss: () => void }) {
+  return (
+    <div className="abnr" role="alert">
+      <div className="abnrt">
+        <strong>{SCOPE_LABEL[error.scope]}</strong>
+        <span className="abnrm">{error.status ? `HTTP ${error.status} · ` : ''}{error.message}</span>
+      </div>
+      <button className="ghost" onClick={onRetry}>↻ Reintentar</button>
+      <button className="ghost" onClick={onDismiss} aria-label="Descartar">✕</button>
+    </div>
+  );
 }
 
-async function api<T>(path: string, token: string, init: RequestInit = {}): Promise<T> { const res = await fetch(`${CHATBOT_URL}${path}`, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init.headers || {}) } }); if (!res.ok) throw new Error(`${res.status} ${await res.text()}`); if (res.status === 204) return undefined as T; return res.json() as Promise<T>; }
-
-type Sched = { convoId: number | null; name: string; date: Date; calMonth: Date; hora: string; what: string; zone: string; tec: string; cliOpen: boolean; calOpen: boolean; tecOpen: boolean; cliQuery: string; tecQuery: string };
-type Quote = { name: string; eq: string; monto: string; ch: ChannelLabel; st: QuoteSt };
-type Equipo = { name: string; eq: string; inst: string; meses: number; ch: ChannelLabel };
+/** Estado vacío honesto: distingue "no cargó" de "no hay". */
+function ListState({ loaded, loading, empty, retryHint }: { loaded: boolean; loading: boolean; empty: string; retryHint: string }) {
+  if (loaded) return <div className="cnote" style={{ borderTop: 0 }}>{empty}</div>;
+  return <div className="cnote" style={{ borderTop: 0 }}>{loading ? 'Cargando…' : retryHint}</div>;
+}
 
 export default function AdminPage() {
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState('admin@example.com');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
+
   const [page, setPage] = useState<AdminPageKey>('inbox');
   const [tab, setTab] = useState<InboxTab>('all');
   const [chf, setChf] = useState<'all' | ChannelLabel>('all');
@@ -177,63 +126,336 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [kbSel, setKbSel] = useState(0);
   const [chOn, setChOn] = useState({ whatsapp: true, facebook: true, instagram: true, web: true });
+
   const [leads, setLeads] = useState<LeadListResponse | null>(null);
   const [kb, setKb] = useState<KbListResponse | null>(null);
+  const [quotes, setQuotes] = useState<QuoteListResponse | null>(null);
+  const [visits, setVisits] = useState<VisitListResponse | null>(null);
+  const [equipment, setEquipment] = useState<EquipmentListResponse | null>(null);
+  const [reports, setReports] = useState<ReportsResponse | null>(null);
+  const [settings, setSettings] = useState<BotSettingsDto | null>(null);
+  const [technicians, setTechnicians] = useState<TechnicianDto[]>([]);
 
-  // Estado de las vistas de demostración.
-  const today = useMemo(() => startOfDay(new Date()), []);
-  const [visits, setVisits] = useState<Visit[]>(() => { const t = startOfDay(new Date()); return VISIT_SEED.map((v) => ({ ...v, date: addDays(t, v.off) })); });
-  const [cots, setCots] = useState<Cot[]>(COTS);
-  const [recs, setRecs] = useState<Rec[]>(RECS);
-  const [recOn, setRecOn] = useState(true);
-  const [cal, setCal] = useState(() => { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth() }; });
+  const [error, setError] = useState<AppError | null>(null);
+  const [loading, setLoading] = useState({ list: false, thread: false, leads: false, kb: false, crm: false });
+
+  // Modales. `schedDay` viene del clic en una celda del calendario.
+  const [modal, setModal] = useState<'quote' | 'sched' | 'equipment' | 'doc' | null>(null);
+  const [schedDay, setSchedDay] = useState<string | undefined>(undefined);
+
+  const [cal, setCal] = useState(() => {
+    const d = new Date();
+    return { year: d.getFullYear(), month: d.getMonth() };
+  });
   const [calView, setCalView] = useState<'month' | 'week'>('month');
-  const [cfg, setCfg] = useState({ botName: 'AquaDemo', greet: 'Hola, soy el asistente. ¿Buscas purificador, filtros o instalación?', tone: 'cercano', priceRule: 'never' });
-  const [cfgSw, setCfgSw] = useState<Record<CfgSwKey, boolean>>({ afterHours: true, askPhone: true, handoff: true, calc: true });
-  const [sched, setSched] = useState<Sched | null>(null);
-  const [quote, setQuote] = useState<Quote | null>(null);
-  const [equipo, setEquipo] = useState<Equipo | null>(null);
 
   const tokenRef = useRef<string | null>(null); tokenRef.current = token;
   const selectedRef = useRef<number | null>(null); selectedRef.current = selectedId;
   const tbodyRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => { const saved = window.localStorage.getItem('chatbot-admin-token'); if (saved) setToken(saved); }, []);
-  const loadList = useCallback(async () => { if (!tokenRef.current) return; setList(await api<InboxListResponse>(`/agent/conversations?tab=${tab}`, tokenRef.current)); }, [tab]);
-  const loadThread = useCallback(async (id: number) => { if (!tokenRef.current) return; setThread(await api<ThreadResponse>(`/agent/conversations/${id}`, tokenRef.current)); }, []);
-  const loadLeads = useCallback(async () => { if (!tokenRef.current) return; setLeads(await api<LeadListResponse>('/agent/leads', tokenRef.current)); }, []);
-  const loadKb = useCallback(async () => { if (!tokenRef.current) return; setKb(await api<KbListResponse>('/agent/kb-documents', tokenRef.current)); }, []);
+
+  // Un token vencido en localStorage deja de ser una lista vacía silenciosa: se limpia y se pide login.
+  const logout = useCallback((reason: string) => {
+    window.localStorage.removeItem('chatbot-admin-token');
+    tokenRef.current = null;
+    setToken(null);
+    setList(null); setThread(null); setLeads(null); setKb(null);
+    setQuotes(null); setVisits(null); setEquipment(null); setReports(null); setSettings(null);
+    setSelectedId(null); setError(null); setBusy(false); setModal(null);
+    setLoginError(reason);
+  }, []);
+
+  const fail = useCallback((scope: Scope, e: unknown) => {
+    const status = e instanceof ApiError ? e.status : null;
+    if (status === 401 || status === 403) { logout(SESSION_EXPIRED); return; }
+    setError({ scope, status, message: e instanceof Error ? e.message : String(e) });
+  }, [logout]);
+
+  const clearScope = useCallback((scope: Scope) => setError((e) => (e && e.scope === scope ? null : e)), []);
+
+  /**
+   * `tokenRef.current !== t` = la sesión cambió mientras la petición estaba en vuelo:
+   * ni se pinta la respuesta del token viejo ni se reporta su error.
+   */
+  const fetchInto = useCallback(async <T,>(
+    scope: Scope,
+    path: string,
+    apply: (data: T) => void,
+    setFlag?: (on: boolean) => void,
+  ) => {
+    const t = tokenRef.current; if (!t) return;
+    setFlag?.(true);
+    try {
+      const data = await api<T>(path, t);
+      if (tokenRef.current !== t) return;
+      apply(data);
+      clearScope(scope);
+    } catch (e) {
+      if (tokenRef.current === t) fail(scope, e);
+    } finally {
+      setFlag?.(false);
+    }
+  }, [fail, clearScope]);
+
+  const flagList = useCallback((on: boolean) => setLoading((s) => ({ ...s, list: on })), []);
+  const flagThread = useCallback((on: boolean) => setLoading((s) => ({ ...s, thread: on })), []);
+  const flagLeads = useCallback((on: boolean) => setLoading((s) => ({ ...s, leads: on })), []);
+  const flagKb = useCallback((on: boolean) => setLoading((s) => ({ ...s, kb: on })), []);
+  const flagCrm = useCallback((on: boolean) => setLoading((s) => ({ ...s, crm: on })), []);
+
+  const loadList = useCallback(
+    () => fetchInto<InboxListResponse>('list', `/agent/conversations?tab=${tab}`, setList, flagList),
+    [tab, fetchInto, flagList],
+  );
+  const loadThread = useCallback(
+    (id: number) => fetchInto<ThreadResponse>('thread', `/agent/conversations/${id}`, setThread, flagThread),
+    [fetchInto, flagThread],
+  );
+
+  // Refrescos de fondo (SignalR + poll de 15 s): sin bandera de carga, para no hacer
+  // parpadear "Actualizando…" en el botón cada vez que llega un evento.
+  const loadListQuiet = useCallback(
+    () => fetchInto<InboxListResponse>('list', `/agent/conversations?tab=${tab}`, setList),
+    [tab, fetchInto],
+  );
+  const loadThreadQuiet = useCallback(
+    (id: number) => fetchInto<ThreadResponse>('thread', `/agent/conversations/${id}`, setThread),
+    [fetchInto],
+  );
+  const loadLeads = useCallback(
+    () => fetchInto<LeadListResponse>('leads', '/agent/leads', setLeads, flagLeads),
+    [fetchInto, flagLeads],
+  );
+  const loadKb = useCallback(
+    () => fetchInto<KbListResponse>('kb', '/agent/kb-documents', setKb, flagKb),
+    [fetchInto, flagKb],
+  );
+  const loadQuotes = useCallback(
+    () => fetchInto<QuoteListResponse>('crm', '/agent/quotes', setQuotes, flagCrm),
+    [fetchInto, flagCrm],
+  );
+  const loadVisits = useCallback(
+    () => fetchInto<VisitListResponse>('crm', '/agent/visits', setVisits, flagCrm),
+    [fetchInto, flagCrm],
+  );
+  const loadEquipment = useCallback(
+    () => fetchInto<EquipmentListResponse>('crm', '/agent/equipment', setEquipment, flagCrm),
+    [fetchInto, flagCrm],
+  );
+  const loadReports = useCallback(
+    () => fetchInto<ReportsResponse>('crm', '/agent/reports', setReports, flagCrm),
+    [fetchInto, flagCrm],
+  );
+  const loadSettings = useCallback(
+    () => fetchInto<BotSettingsDto>('crm', '/agent/settings', setSettings),
+    [fetchInto],
+  );
+  const loadTechnicians = useCallback(
+    () => fetchInto<TechnicianDto[]>('crm', '/agent/technicians', setTechnicians),
+    [fetchInto],
+  );
+
+  const retry = useCallback(() => {
+    switch (error?.scope) {
+      case 'list': void loadList(); break;
+      case 'thread': { const id = selectedRef.current; if (id) void loadThread(id); else setError(null); break; }
+      case 'leads': void loadLeads(); break;
+      case 'kb': void loadKb(); break;
+      case 'crm': void loadQuotes(); void loadVisits(); void loadEquipment(); void loadReports(); break;
+      default: setError(null);
+    }
+  }, [error, loadList, loadThread, loadLeads, loadKb, loadQuotes, loadVisits, loadEquipment, loadReports]);
+
   useEffect(() => { void loadList(); }, [loadList, token]);
-  useEffect(() => { if (page === 'leads') void loadLeads(); if (page === 'kb') void loadKb(); }, [page, loadLeads, loadKb, token]);
-  useEffect(() => { setKbSel(0); }, [kb]);
-  useEffect(() => { if (selectedId) void loadThread(selectedId); else setThread(null); }, [selectedId, loadThread]);
-  // Autoselecciona la primera conversación cuando no hay ninguna seleccionada.
-  useEffect(() => { if (!selectedId && list && list.items.length > 0) setSelectedId(list.items[0].id); }, [list, selectedId]);
-  useEffect(() => { const el = tbodyRef.current; if (el) el.scrollTop = el.scrollHeight; }, [thread]);
+  useEffect(() => { if (!token) return; void loadTechnicians(); void loadSettings(); }, [token, loadTechnicians, loadSettings]);
 
   useEffect(() => {
     if (!token) return;
-    const conn = new signalR.HubConnectionBuilder().withUrl(`${CHATBOT_URL}/hubs/inbox`, { accessTokenFactory: () => tokenRef.current || '' }).withAutomaticReconnect().build();
-    const refresh = (payload?: { conversationId?: number }) => { void loadList(); const openId = selectedRef.current; if (openId && (!payload?.conversationId || payload.conversationId === openId)) void loadThread(openId); };
-    conn.on('InboxWaiting', refresh); conn.on('InboxActivity', refresh); conn.on('VisitorMessage', refresh); conn.on('InboxTaken', refresh); conn.on('InboxClosed', refresh);
+    if (page === 'leads') void loadLeads();
+    if (page === 'kb') void loadKb();
+    if (page === 'cot') void loadQuotes();
+    if (page === 'ag') void loadVisits();
+    if (page === 'rec') void loadEquipment();
+    if (page === 'rep') void loadReports();
+  }, [page, token, loadLeads, loadKb, loadQuotes, loadVisits, loadEquipment, loadReports]);
+
+  // La agenda alimenta los puntos del datepicker y el modal de agendar desde cualquier página.
+  useEffect(() => { if (token && !visits) void loadVisits(); }, [token, visits, loadVisits]);
+
+  useEffect(() => { setKbSel(0); }, [kb]);
+  useEffect(() => { if (selectedId) void loadThread(selectedId); else setThread(null); }, [selectedId, loadThread]);
+  useEffect(() => { if (!selectedId && list && list.items.length > 0) setSelectedId(list.items[0].id); }, [list, selectedId]);
+  useEffect(() => { const el = tbodyRef.current; if (el) el.scrollTop = el.scrollHeight; }, [thread]);
+
+  // `loadListQuiet` cambia de identidad al cambiar de pestaña (depende de `tab`). Si el
+  // efecto del hub dependiera de él, cada cambio de pestaña tiraría el websocket y el poll.
+  // Se leen por ref para que el efecto dependa solo del token.
+  const loadListRef = useRef(loadListQuiet); loadListRef.current = loadListQuiet;
+  const loadThreadRef = useRef(loadThreadQuiet); loadThreadRef.current = loadThreadQuiet;
+
+  useEffect(() => {
+    if (!token) return;
+    const conn = new signalR.HubConnectionBuilder()
+      .withUrl(`${CHATBOT_URL}/hubs/inbox`, { accessTokenFactory: () => tokenRef.current || '' })
+      .withAutomaticReconnect().build();
+    const refresh = (payload?: { conversationId?: number }) => {
+      void loadListRef.current();
+      const openId = selectedRef.current;
+      if (openId && (!payload?.conversationId || payload.conversationId === openId)) void loadThreadRef.current(openId);
+    };
+    conn.on('InboxWaiting', refresh); conn.on('InboxActivity', refresh); conn.on('VisitorMessage', refresh);
+    conn.on('InboxTaken', refresh); conn.on('InboxClosed', refresh);
     conn.start().catch(() => {});
     const poll = window.setInterval(refresh, 15000);
     return () => { window.clearInterval(poll); conn.stop().catch(() => {}); };
-  }, [token, loadList, loadThread]);
+  }, [token]);
 
-  const selectedItem = useMemo(() => list?.items.find((x) => x.id === selectedId) || null, [list, selectedId]);
+  async function login(e: React.FormEvent) {
+    e.preventDefault(); setLoginError(null);
+    let res: Response;
+    try { res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }); }
+    catch { setLoginError('No se pudo conectar con el servidor. Intenta de nuevo.'); return; }
+    if (!res.ok) { setLoginError(res.status === 401 ? 'Credenciales inválidas' : `No se pudo iniciar sesión (HTTP ${res.status})`); return; }
+    const data = await res.json().catch(() => null) as { token?: string } | null;
+    if (!data?.token) { setLoginError('El servidor no devolvió un token válido.'); return; }
+    window.localStorage.setItem('chatbot-admin-token', data.token);
+    setError(null);
+    setToken(data.token);
+  }
 
-  async function login(e: React.FormEvent) { e.preventDefault(); setLoginError(null); const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }); if (!res.ok) { setLoginError('Credenciales inválidas'); return; } const data = await res.json(); window.localStorage.setItem('chatbot-admin-token', data.token); setToken(data.token); }
-  async function take() { if (!token || !selectedId) return; setBusy(true); try { setThread(await api<ThreadResponse>(`/agent/conversations/${selectedId}/take`, token, { method: 'POST' })); await loadList(); } finally { setBusy(false); } }
-  async function send() { if (!token || !selectedId || !message.trim()) return; setBusy(true); try { await api<void>(`/agent/conversations/${selectedId}/messages`, token, { method: 'POST', body: JSON.stringify({ message }) }); setMessage(''); await loadThread(selectedId); await loadList(); } finally { setBusy(false); } }
-  async function close() { if (!token || !selectedId) return; setBusy(true); try { await api<void>(`/agent/conversations/${selectedId}/close`, token, { method: 'POST' }); await loadThread(selectedId); await loadList(); } finally { setBusy(false); } }
+  /** Ejecuta una acción y refresca lo que toque. Todo pasa por la API: sobrevive al reload. */
+  async function act(run: (t: string) => Promise<void>, after: () => Promise<void> | void) {
+    const t = tokenRef.current; if (!t) return;
+    setBusy(true);
+    try { await run(t); clearScope('action'); await after(); }
+    catch (e) { fail('action', e); }
+    finally { setBusy(false); }
+  }
+
+  function take() {
+    const id = selectedId; if (!id) return;
+    void act(
+      (t) => api<ThreadResponse>(`/agent/conversations/${id}/take`, t, { method: 'POST' }).then(setThread),
+      () => loadList(),
+    );
+  }
+
+  function closeConversation() {
+    const id = selectedId; if (!id) return;
+    void act(
+      (t) => api<void>(`/agent/conversations/${id}/close`, t, { method: 'POST' }),
+      async () => { await loadThread(id); await loadList(); },
+    );
+  }
+
+  function send() {
+    const id = selectedId; const text = message.trim();
+    if (!id || !text) return;
+    void act(
+      (t) => api<void>(`/agent/conversations/${id}/messages`, t, { method: 'POST', body: JSON.stringify({ message: text }) }),
+      async () => { setMessage(''); await loadThread(id); await loadList(); },
+    );
+  }
+
+  const saveQuote = (lines: QuoteDraftLine[], status: 'enviada' | 'aceptada') => act(
+    (t) => api<unknown>('/agent/quotes', t, {
+      method: 'POST',
+      body: JSON.stringify({ conversationId: selectedId, items: lines, status }),
+    }).then(() => undefined),
+    async () => {
+      setModal(null);
+      await loadQuotes();
+      if (selectedId) { await loadThread(selectedId); await loadList(); }
+    },
+  );
+
+  const saveVisit = (draft: VisitDraft) => act(
+    (t) => api<unknown>('/agent/visits', t, {
+      method: 'POST',
+      body: JSON.stringify({
+        conversationId: draft.conversationId,
+        clientName: draft.clientName,
+        day: draft.day,
+        hour: draft.hour,
+        zone: draft.zone || null,
+        serviceId: draft.serviceId,
+        technicianId: draft.technicianId,
+        status: 'pend',
+      }),
+    }).then(() => undefined),
+    async () => {
+      setModal(null); setSchedDay(undefined);
+      await loadVisits();
+      if (draft.conversationId) { await loadThread(draft.conversationId); await loadList(); }
+    },
+  );
+
+  const saveEquipment = (draft: EquipmentDraft) => act(
+    (t) => api<unknown>('/agent/equipment', t, {
+      method: 'POST',
+      body: JSON.stringify({
+        conversationId: draft.conversationId,
+        clientName: draft.clientName,
+        name: draft.name,
+        installedOn: draft.installedOn,
+        intervalMonths: draft.intervalMonths,
+      }),
+    }).then(() => undefined),
+    async () => {
+      setModal(null);
+      await loadEquipment();
+      if (draft.conversationId) { await loadThread(draft.conversationId); }
+    },
+  );
+
+  const saveDoc = (draft: KbDocDraft) => act(
+    (t) => api<unknown>('/agent/kb-documents', t, { method: 'POST', body: JSON.stringify(draft) }).then(() => undefined),
+    async () => { setModal(null); await loadKb(); },
+  );
+
+  const saveSettings = (next: BotSettingsDto) => act(
+    (t) => api<BotSettingsDto>('/agent/settings', t, { method: 'PUT', body: JSON.stringify(next) }).then(setSettings),
+    () => { if (page === 'rec') return loadEquipment(); },
+  );
+
+  const openConversation = useCallback((id: number | null) => {
+    if (!id) return;
+    setSelectedId(id);
+    setTab('all');
+    setPage('inbox');
+  }, []);
+
+  // ── datos derivados ──
+  const counts = list?.counts;
+  const allItems = useMemo(() => list?.items ?? [], [list]);
+  const items = chf === 'all' ? allItems : allItems.filter((c) => channelLabel(c.channel) === chf);
+
+  const closed = thread?.status === 'closed';
+  const isHuman = !!thread?.taken && !closed;
+  const canTake = !!thread && !closed && !thread.taken;
+  const canAct = !!thread && !closed;
+
+  const group = NAV.find((g) => g.pages.includes(page)) ?? NAV[0];
+  const kbDocs = kb?.items ?? [];
+  const doc = kbDocs[kbSel] ?? kbDocs[0] ?? null;
+
+  /** Todo el texto del hilo: es la entrada de `detectProducts` / `detectProduct`. */
+  const contextText = useMemo(
+    () => (thread?.messages ?? []).filter((m) => m.role !== 'system').map((m) => m.content).join(' '),
+    [thread],
+  );
+
+  const markedDays = useMemo(() => new Set((visits?.items ?? []).map((v) => v.day)), [visits]);
+  const threadName = thread ? displayName(thread.visitorName, thread.id) : 'Nuevo lead';
+  const lead = thread?.lead ?? null;
 
   if (!token) return (
     <main className="login">
       <form className="card" onSubmit={login}>
-        <div className="brand"><div className="logo">CA</div><div className="brandText"><strong>AquaDemo</strong><span>Backoffice</span></div></div>
+        <div className="brand"><div className="logo">AQ</div><div className="brandText"><strong>AquaDemo</strong><span>Backoffice</span></div></div>
         <h1>Inicia sesión</h1>
-        <p className="loginHint">Acceso temporal para revisar leads, conversaciones, conocimiento y canales.</p>
+        <p className="loginHint">Acceso para revisar conversaciones, leads, cotizaciones, agenda y conocimiento.</p>
         {loginError && <p className="error">{loginError}</p>}
         <label className="field">Email<input value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label className="field">Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
@@ -242,58 +464,6 @@ export default function AdminPage() {
       </form>
     </main>
   );
-
-  const counts = list?.counts;
-  const allItems = list?.items ?? [];
-  const items = chf === 'all' ? allItems : allItems.filter((c) => channelLabel(c.channel) === chf);
-
-  // Estado del hilo seleccionado.
-  const closed = thread?.status === 'closed';
-  const isHuman = !!thread?.taken && !closed;
-  const canTake = !!thread && !closed && !thread.taken;
-  const canClose = !!thread && !closed;
-
-  const group = NAV.find((g) => g.pages.includes(page)) ?? NAV[0];
-  const kbDocs = kb?.items ?? [];
-  const doc = kbDocs[kbSel] ?? kbDocs[0] ?? null;
-
-  function openSched(date: Date) {
-    const name = thread?.visitorName || selectedItem?.visitorName || (selectedId ? `Conversación #${selectedId}` : 'Nuevo lead');
-    setSched({ convoId: selectedId, name, date, calMonth: new Date(date.getFullYear(), date.getMonth(), 1), hora: '10:00', what: thread?.lead?.reason || 'Instalación', zone: thread?.originPage || '', tec: TECS[0].name, cliOpen: false, calOpen: false, tecOpen: false, cliQuery: '', tecQuery: '' });
-  }
-  function patchSched(p: Partial<Sched>) { setSched((s) => (s ? { ...s, ...p } : s)); }
-  function saveSched() {
-    if (!sched) return;
-    setVisits((v) => [...v, { date: sched.date, h: sched.hora || '10:00', name: sched.name, what: sched.what, zone: sched.zone, tec: sched.tec, st: 'pend' }]);
-    setCal({ y: sched.date.getFullYear(), m: sched.date.getMonth() });
-    setSched(null);
-    setPage('ag');
-  }
-  function saveQuote() {
-    if (!quote) return;
-    let m = quote.monto.trim(); if (m && m[0] !== '$') m = '$' + m; if (!m) m = 'a definir';
-    const folio = `COT-0${149 + (cots.length - COTS.length)}`;
-    setCots((c) => [{ folio, name: quote.name, eq: quote.eq, monto: m, ch: quote.ch, st: quote.st, time: 'ahora' }, ...c]);
-    setQuote(null);
-    setPage('cot');
-  }
-  function saveEquipo() {
-    if (!equipo) return;
-    setRecs((r) => [{ name: equipo.name, eq: equipo.eq, inst: equipo.inst || '—', last: 'nuevo', due: `En ${equipo.meses} meses`, dueC: 'okb', ch: equipo.ch, rec: 'Programado', recC: 'mutb' }, ...r]);
-    setEquipo(null);
-    setPage('rec');
-  }
-  function leadName() { return thread?.visitorName || selectedItem?.visitorName || (selectedId ? `Conversación #${selectedId}` : 'Nuevo lead'); }
-
-  const visitsToday = visits.filter((v) => sameDay(v.date, today));
-  const calCells = (() => {
-    const cells = monthGrid(cal.y, cal.m);
-    if (calView !== 'week') return cells;
-    let idx = cells.findIndex((c) => !c.out && sameDay(c.date, today));
-    if (idx < 0) idx = cells.findIndex((c) => !c.out);
-    const row = Math.floor(Math.max(idx, 0) / 7);
-    return cells.slice(row * 7, row * 7 + 7);
-  })();
 
   return (
     <div className="app">
@@ -306,7 +476,7 @@ export default function AdminPage() {
             ))}
           </div>
           <a className="uchip" href={LANDING_URL} style={{ color: 'rgba(255,255,255,.7)' }}>← Landing</a>
-          <span className="uchip"><span className="gdot"></span>Bot activo</span>
+          <span className="uchip"><span className="gdot" />Bot activo</span>
           <span className="uav">AQ</span>
         </div>
       </div>
@@ -319,53 +489,70 @@ export default function AdminPage() {
         </div>
       )}
 
+      {error && <ErrorBanner error={error} onRetry={retry} onDismiss={() => setError(null)} />}
+
+      {/* ─────────────── Bandeja ─────────────── */}
       {page === 'inbox' && (
         <>
           <div className="hdr">
             <div>
-              <div className="kick">Plataforma · Bandeja del bot</div>
+              <div className="kick">AquaDemo · Bandeja del bot</div>
               <h1 className="ttl">Conversaciones</h1>
-              <p className="sub">Todo lo que entra por la landing, Facebook e Instagram, calificado por el bot.</p>
+              <p className="sub">Todo lo que entra por la landing, WhatsApp, Facebook e Instagram, calificado por el bot.</p>
             </div>
-            <button className="ghost" onClick={() => void loadList()}>↻ Actualizar</button>
+            <button className="ghost" disabled={loading.list} onClick={() => void loadList()}>{loading.list ? '↻ Actualizando…' : '↻ Actualizar'}</button>
           </div>
           <div className="kpis">
-            <div className="kpi"><div className="kv">{counts?.waiting ?? list?.kpis?.esperan ?? '—'}</div><div className="kl">Esperan agente</div></div>
-            <div className="kpi"><div className="kv">{counts?.active ?? list?.kpis?.activas ?? '—'}</div><div className="kl">Activas</div></div>
-            <div className="kpi"><div className="kv">{list?.kpis?.resueltasBotPct ?? '—'}%</div><div className="kl">Resueltas por el bot</div></div>
-            <div className="kpi"><div className="kv">{list?.kpis?.hoy ?? '—'}</div><div className="kl">Conversaciones hoy</div></div>
+            <div className="kpi"><div className="kv">{counts?.waiting ?? '—'}</div><div className="kl">Esperan agente</div></div>
+            <div className="kpi"><div className="kv">{counts?.active ?? '—'}</div><div className="kl">Activas</div></div>
+            <div className="kpi"><div className="kv">{list ? `${list.kpis.resueltasBotPct}%` : '—'}</div><div className="kl">Resueltas por el bot</div></div>
+            <div className="kpi"><div className="kv">{list?.kpis.hoy ?? '—'}</div><div className="kl">Conversaciones hoy</div></div>
           </div>
           <div className="tabs">
             {TABS.map((t) => (
-              <button key={t.key} className={t.key === tab ? 'tab ton' : 'tab'} onClick={() => setTab(t.key)}>{t.label}<span className="tct">{counts?.[t.key] ?? 0}</span></button>
+              <button key={t.key} className={t.key === tab ? 'tab ton' : 'tab'} onClick={() => setTab(t.key)}>
+                {t.label}<span className="tct">{counts ? counts[t.key] : '—'}</span>
+              </button>
             ))}
-            <span className="tsep"></span>
-            <button className={chf === 'all' ? 'tab ton' : 'tab'} onClick={() => setChf('all')}>Todos<span className="tct">{allItems.length}</span></button>
-            {CHFS.map((f) => (
-              <button key={f} className={chf === f ? 'tab ton' : 'tab'} onClick={() => setChf(f)}>{f}<span className="tct">{allItems.filter((c) => channelLabel(c.channel) === f).length}</span></button>
+            <span className="tsep" />
+            <button className={chf === 'all' ? 'tab ton' : 'tab'} onClick={() => setChf('all')}>Todos<span className="tct">{list ? allItems.length : '—'}</span></button>
+            {CHANNEL_FILTERS.map((f) => (
+              <button key={f} className={chf === f ? 'tab ton' : 'tab'} onClick={() => setChf(f)}>
+                {f}<span className="tct">{list ? allItems.filter((c) => channelLabel(c.channel) === f).length : '—'}</span>
+              </button>
             ))}
           </div>
+
           <div className="main">
             <div className="pane">
               <div className="phead">Conversaciones</div>
               <div className="list">
                 {items.map((c) => {
-                  const st = STATUS[c.status]; const human = c.status === 'active'; const cx = chx(c.channel);
+                  const st = STATUS[c.status]; const cx = chx(c.channel);
                   return (
                     <div key={c.id} className={c.id === selectedId ? 'crow sel' : 'crow'} onClick={() => setSelectedId(c.id)}>
                       <span className="avr">
-                        <span className={human ? 'av hum' : 'av'}>{initials(c.visitorName, c.id)}</span>
+                        <span className={c.status === 'active' ? 'av hum' : 'av'}>{initials(c.visitorName, c.id)}</span>
                         <span className={`avb ${cx.b}`}>{cx.t}</span>
                       </span>
                       <div className="cbody">
-                        <div className="cname"><span>{c.visitorName || `Conversación #${c.id}`}</span>{c.unreadForAgent > 0 && <span className="unrd">{c.unreadForAgent}</span>}</div>
+                        <div className="cname">
+                          <span>{displayName(c.visitorName, c.id)}</span>
+                          {c.unreadForAgent > 0 && <span className="unrd">{c.unreadForAgent}</span>}
+                        </div>
                         <div className="clast">{c.lastMessage || 'Sin mensajes'}</div>
-                        <div className="cmeta"><span className={`bdg ${st.c}`}>{st.lbl}</span><span className={`chn ${cx.chip}`}>{channelLabel(c.channel)}</span><span className="ctime">{relative(c.lastVisitorAt || c.creadoEn)}</span></div>
+                        <div className="cmeta">
+                          <span className={`bdg ${st.c}`}>{st.lbl}</span>
+                          <span className={`chn ${cx.chip}`}>{channelLabel(c.channel)}</span>
+                          <span className="ctime">{relative(c.lastVisitorAt || c.creadoEn)}</span>
+                        </div>
                       </div>
                     </div>
                   );
                 })}
-                {items.length === 0 && <div className="cnote" style={{ borderTop: 0 }}>Sin conversaciones en esta vista.</div>}
+                {(!list || items.length === 0) && (
+                  <ListState loaded={!!list} loading={loading.list} empty="Sin conversaciones en esta vista." retryHint="No se pudieron cargar las conversaciones. Usa ↻ Actualizar." />
+                )}
               </div>
             </div>
 
@@ -378,7 +565,7 @@ export default function AdminPage() {
                       <span className={`avb ${chx(thread.channel).b}`}>{chx(thread.channel).t}</span>
                     </span>
                     <div style={{ minWidth: 0 }}>
-                      <div className="cname">{thread.visitorName || `Conversación #${thread.id}`}</div>
+                      <div className="cname">{threadName}</div>
                       <div className="fx ac gap6" style={{ marginTop: 4 }}>
                         <span className={`bdg ${STATUS[thread.status].c}`}>{STATUS[thread.status].lbl}</span>
                         <span className={`chn ${chx(thread.channel).chip}`}>{channelLabel(thread.channel)}</span>
@@ -386,11 +573,17 @@ export default function AdminPage() {
                       </div>
                     </div>
                     <div className="fx ac gap8" style={{ marginLeft: 'auto' }}>
-                      {!closed && <button className="bsched" onClick={() => openSched(today)}>＋ Agendar visita</button>}
-                      {canTake && <button className="btake" disabled={busy} onClick={take}>✋ Tomar</button>}
-                      {canClose && <button className="bclose" disabled={busy} onClick={close}>Cerrar</button>}
+                      {canAct && (
+                        <>
+                          <button className="hbtn hprim" disabled={busy} onClick={() => setModal('quote')}><IconQuote size={15} />Cotizar</button>
+                          <button className="hbtn hsec" disabled={busy} onClick={() => { setSchedDay(undefined); setModal('sched'); }}><IconCalendar size={15} />Agendar visita</button>
+                        </>
+                      )}
+                      {canTake && <button className="hbtn hsec" disabled={busy} onClick={take}><IconHeadset size={15} />Tomar</button>}
+                      {canAct && <button className="hbtn hgho" disabled={busy} onClick={closeConversation}>Cerrar</button>}
                     </div>
                   </div>
+
                   <div className="tbody" ref={tbodyRef}>
                     {thread.messages.map((m) => {
                       const cls = m.role === 'visitor' ? 'msg mv' : m.role === 'bot' ? 'msg mb' : m.role === 'agent' ? 'msg ma' : 'msys';
@@ -404,37 +597,76 @@ export default function AdminPage() {
                       );
                     })}
                   </div>
+
                   {closed ? (
                     <div className="cnote">Esta conversación está cerrada</div>
                   ) : (
                     <div className="comp">
-                      <input className="cin" value={message} disabled={!isHuman} placeholder={isHuman ? 'Escribe tu respuesta…' : 'Toma la conversación para responder en vivo…'} onChange={(e) => setMessage(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void send(); } }} />
+                      <input
+                        className="cin"
+                        value={message}
+                        disabled={!isHuman}
+                        placeholder={isHuman ? 'Escribe tu respuesta…' : 'Toma la conversación para responder en vivo…'}
+                        onChange={(e) => setMessage(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void send(); } }}
+                      />
                       <button className="csend" disabled={!isHuman || busy || !message.trim()} onClick={send}>Enviar</button>
                     </div>
                   )}
                 </>
               ) : (
-                <div className="cnote" style={{ margin: 'auto', border: 0 }}>Selecciona una conversación para ver el hilo.</div>
+                <div className="cnote" style={{ margin: 'auto', border: 0 }}>
+                  {!selectedId ? 'Selecciona una conversación para ver el hilo.' : loading.thread ? 'Cargando el hilo…' : 'No se pudo cargar el hilo. Usa ↻ Reintentar.'}
+                </div>
               )}
             </div>
 
+            {/* Ficha del lead: solo campos realmente capturados. */}
             <div className="pane">
               <div className="phead">Contexto del lead</div>
               <div className="ctx">
-                <div className="xrow"><span className="xl">Origen</span><span className="xv">{thread?.originPage || selectedItem?.originPage || '—'}</span></div>
-                <div className="xrow"><span className="xl">Canal</span><span className="xv">{channelLabel(thread?.channel || selectedItem?.channel)}</span></div>
-                <div className="xrow"><span className="xl">Público</span><span className="xv">{thread?.publicId?.slice(0, 8) || '—'}</span></div>
-                <div className="xrow"><span className="xl">Estado</span><span className="xv">{thread ? STATUS[thread.status].lbl : '—'}</span></div>
-                <div className="lhd"><span className="ldot"></span>Lead{thread?.lead && <span className={`bdg ${thread.lead.consent ? 'okb' : 'mutb'}`} style={{ marginLeft: 'auto' }}>{thread.lead.consent ? 'Con consentimiento' : 'Sin consentimiento'}</span>}</div>
-                {thread?.lead ? (
+                {thread ? (
                   <>
-                    <div className="xrow"><span className="xl">Nombre</span><span className="xv">{thread.lead.name || '—'}</span></div>
-                    <div className="xrow"><span className="xl">Email</span><span className="xv">{thread.lead.email || '—'}</span></div>
-                    <div className="xrow"><span className="xl">Teléfono</span><span className="xv">{thread.lead.phone || '—'}</span></div>
-                    <div className="xrow"><span className="xl">Motivo</span><span className="xv">{thread.lead.reason || '—'}</span></div>
+                    {(lead?.source || thread.originPage) && (
+                      <div className="xrow"><span className="xl">Origen</span><span className="xv">{lead?.source ?? thread.originPage}</span></div>
+                    )}
+                    <div className="xrow"><span className="xl">Canal</span><span className="xv">{channelLabel(thread.channel)}</span></div>
+                    {/* Los canales sociales no exponen dispositivo: se muestra "—", no un valor inventado. */}
+                    {isWebChannel(thread.channel)
+                      ? (lead?.device || thread.device) && <div className="xrow"><span className="xl">Dispositivo</span><span className="xv">{lead?.device ?? thread.device}</span></div>
+                      : <div className="xrow"><span className="xl">Dispositivo</span><span className="xv">—</span></div>}
+                    {(lead?.location || thread.location) && (
+                      <div className="xrow"><span className="xl">Ubicación</span><span className="xv">{lead?.location ?? thread.location}</span></div>
+                    )}
+
+                    <div className="lhd">
+                      <span className="ldot" />Lead
+                      {lead && <span className={`bdg ${lead.consent ? 'okb' : 'mutb'}`} style={{ marginLeft: 'auto' }}>{lead.consent ? 'Con consentimiento' : 'Sin consentimiento'}</span>}
+                    </div>
+
+                    {lead ? (
+                      <>
+                        {lead.name && <div className="xrow"><span className="xl">Nombre</span><span className="xv">{lead.name}</span></div>}
+                        {lead.phone && <div className="xrow"><span className="xl">Teléfono</span><span className="xv">{lead.phone}</span></div>}
+                        {lead.email && <div className="xrow"><span className="xl">Correo</span><span className="xv">{lead.email}</span></div>}
+                        {placeLabel(lead.placeType, lead.colony) && (
+                          <div className="xrow"><span className="xl">Tipo</span><span className="xv">{placeLabel(lead.placeType, lead.colony)}</span></div>
+                        )}
+                        {lead.interestName && <div className="xrow"><span className="xl">Interés</span><span className="xv">{lead.interestName}</span></div>}
+                        {lead.suggestion && <div className="xrow"><span className="xl">Sugerido</span><span className="xv">{lead.suggestion}</span></div>}
+                        {lead.leadStatus && (
+                          <div className="xrow">
+                            <span className="xl">Estado</span>
+                            <span className="xv"><span className={`bdg ${LEAD_STATUS[lead.leadStatus]?.c ?? 'mutb'}`}>{LEAD_STATUS[lead.leadStatus]?.lbl ?? lead.leadStatus}</span></span>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <p className="note">El bot sigue calificando. Aún no captura datos de contacto.</p>
+                    )}
                   </>
                 ) : (
-                  <p className="note">El bot sigue calificando. Aún no captura datos de contacto.</p>
+                  <p className="note">Selecciona una conversación para ver su ficha.</p>
                 )}
               </div>
             </div>
@@ -442,158 +674,183 @@ export default function AdminPage() {
         </>
       )}
 
+      {/* ─────────────── Leads ─────────────── */}
       {page === 'leads' && (
         <>
           <div className="hdr">
             <div>
-              <div className="kick">Plataforma · Leads</div>
+              <div className="kick">AquaDemo · Leads</div>
               <h1 className="ttl">Leads</h1>
-              <p className="sub">Prospectos capturados por el bot en la conversación. Clic en un lead abre su conversación.</p>
+              <p className="sub">Prospectos calificados por el bot. Clic en un lead abre su conversación.</p>
             </div>
-            <button className="ghost" onClick={() => void loadLeads()}>↻ Actualizar</button>
+            <button className="ghost" disabled={loading.leads} onClick={() => void loadLeads()}>{loading.leads ? '↻ Actualizando…' : '↻ Actualizar'}</button>
           </div>
           <div className="kpis">
             <div className="kpi"><div className="kv">{leads?.kpis.total ?? '—'}</div><div className="kl">Total</div></div>
             <div className="kpi"><div className="kv">{leads?.kpis.semana ?? '—'}</div><div className="kl">Esta semana</div></div>
+            <div className="kpi"><div className="kv">{leads?.kpis.calientes ?? '—'}</div><div className="kl">Calientes</div></div>
             <div className="kpi"><div className="kv">{leads?.kpis.conContacto ?? '—'}</div><div className="kl">Con contacto</div></div>
-            <div className="kpi"><div className="kv">{leads?.kpis.conConsentimiento ?? '—'}</div><div className="kl">Con consentimiento</div></div>
           </div>
           <div style={{ flex: 1, display: 'flex', padding: '14px 22px 18px', minHeight: 0 }}>
             <div className="pane" style={{ flex: 1 }}>
-              <div className="lgrid lhd2"><span>Lead</span><span>Empresa</span><span>Interés</span><span>Mensaje</span><span>Canal</span><span>Estado</span><span>Recibido</span></div>
+              <div className="lgrid lhd2"><span>Lead</span><span>Tipo</span><span>Interés</span><span>Sugerido</span><span>Canal</span><span>Estado</span><span>Recibido</span></div>
               <div className="list">
                 {(leads?.items ?? []).map((l) => {
-                  const contact = l.phone || l.email;
-                  const hasContact = !!contact;
+                  const st = LEAD_STATUS[l.leadStatus ?? ''] ?? { lbl: '—', c: 'mutb' };
+                  const cx = chx(l.channel);
                   return (
-                    <div key={l.id} className={l.conversationId ? 'lgrid lrowc' : 'lgrid'} onClick={() => { if (l.conversationId) { setSelectedId(l.conversationId); setPage('inbox'); } }}>
-                      <div><div className="lname">{l.name || (l.conversationId ? `Conversación #${l.conversationId}` : `Lead #${l.id}`)}</div><div className="ltel">{contact || 'sin contacto aún'}</div></div>
-                      <span className="lcell">{l.company || l.companySize || '—'}</span>
-                      <span className="lcell">{l.intent || l.reason || '—'}</span>
-                      <span className="lcell">{l.message || '—'}</span>
-                      <span className={`chn ${chx(l.channel).chip}`} style={{ justifySelf: 'start' }}>{channelLabel(l.channel)}</span>
-                      <span className={`bdg ${hasContact ? 'okb' : 'mutb'}`} style={{ justifySelf: 'start' }}>{hasContact ? 'Con contacto' : 'Calificando'}</span>
+                    <div
+                      key={l.id}
+                      className={l.conversationId ? 'lgrid lrowc' : 'lgrid'}
+                      onClick={() => openConversation(l.conversationId)}
+                    >
+                      <div>
+                        <div className="lname">{l.name || (l.conversationId ? `Conversación #${l.conversationId}` : `Lead #${l.id}`)}</div>
+                        <div className="ltel">{l.phone || l.email || 'sin contacto aún'}</div>
+                      </div>
+                      <span className="lcell">{placeLabel(l.placeType, l.colony) ?? '—'}</span>
+                      <span className="lcell">{l.interestName ?? '—'}</span>
+                      <span className="lcell">{l.suggestion ?? '—'}</span>
+                      <span className={`chn ${cx.chip}`} style={{ justifySelf: 'start' }}>{channelLabel(l.channel)}</span>
+                      <span className={`bdg ${st.c}`} style={{ justifySelf: 'start' }}>{st.lbl}</span>
                       <span className="ltel">{relative(l.creadoEn)}</span>
                     </div>
                   );
                 })}
-                {leads && leads.items.length === 0 && <div className="cnote" style={{ borderTop: 0 }}>Aún no hay leads capturados.</div>}
+                {(!leads || leads.items.length === 0) && (
+                  <ListState loaded={!!leads} loading={loading.leads} empty="Aún no hay leads capturados." retryHint="No se pudieron cargar los leads. Usa ↻ Actualizar." />
+                )}
               </div>
             </div>
           </div>
         </>
       )}
 
+      {/* ─────────────── Agenda ─────────────── */}
+      {page === 'ag' && (
+        <>
+          <div className="hdr">
+            <div>
+              <div className="kick">AquaDemo · Agenda</div>
+              <h1 className="ttl">Calendario de visitas</h1>
+              <p className="sub">Clic en un día para agendar; en una visita, para abrir su conversación.</p>
+            </div>
+            <button className="primb" onClick={() => { setSchedDay(todayIso()); setModal('sched'); }}>＋ Programar visita</button>
+          </div>
+          <div className="kpis">
+            <div className="kpi"><div className="kv">{visits?.kpis.semana ?? '—'}</div><div className="kl">Visitas esta semana</div></div>
+            <div className="kpi"><div className="kv">{visits?.kpis.hoy ?? '—'}</div><div className="kl">Hoy</div></div>
+            <div className="kpi"><div className="kv">{visits?.kpis.porConfirmar ?? '—'}</div><div className="kl">Por confirmar</div></div>
+            <div className="kpi"><div className="kv">{visits?.kpis.tecnicosActivos ?? '—'}</div><div className="kl">Técnicos disponibles</div></div>
+          </div>
+          <div className="calbar">
+            <span className="navb" onClick={() => setCal((c) => addMonths(c.year, c.month, -1))}>‹</span>
+            <span className="calmo">{MONTHS[cal.month]} {cal.year}</span>
+            <span className="navb" onClick={() => setCal((c) => addMonths(c.year, c.month, 1))}>›</span>
+            <span className="today-b" onClick={() => setCal({ year: new Date().getFullYear(), month: new Date().getMonth() })}>Hoy</span>
+            <span className="f1" />
+            <div className="vtoggle">
+              {(['month', 'week'] as const).map((v) => (
+                <span key={v} className={calView === v ? 'vtb on' : 'vtb'} onClick={() => setCalView(v)}>{v === 'month' ? 'Mes' : 'Semana'}</span>
+              ))}
+            </div>
+          </div>
+          <div style={{ flex: 1, display: 'flex', padding: '0 22px 18px', minHeight: 0 }}>
+            {visits ? (
+              <AgendaCalendar
+                year={cal.year}
+                month={cal.month}
+                view={calView}
+                visits={visits.items}
+                onPickDay={(iso) => { setSchedDay(iso); setModal('sched'); }}
+                onPickVisit={(v: VisitDto) => openConversation(v.conversationId)}
+              />
+            ) : (
+              <div className="pane" style={{ flex: 1 }}>
+                <div className="cnote" style={{ margin: 'auto', border: 0 }}>{loading.crm ? 'Cargando la agenda…' : 'No se pudo cargar la agenda.'}</div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* ─────────────── Cotizaciones ─────────────── */}
       {page === 'cot' && (
         <>
           <div className="hdr">
             <div>
-              <div className="kick">Plataforma · Cotizaciones</div>
+              <div className="kick">AquaDemo · Cotizaciones</div>
               <h1 className="ttl">Cotizaciones enviadas</h1>
-              <p className="sub">Lo que el asesor cotizó a leads del bot, con su estado. Datos de demostración.</p>
+              <p className="sub">Lo que el asesor cotizó a leads del bot. Clic en una cotización abre la conversación.</p>
             </div>
-            <button className="primb" onClick={() => setQuote({ name: leadName(), eq: thread?.lead?.reason || 'Purificador', monto: '', ch: channelLabel(thread?.channel), st: 'env' })}>＋ Nueva cotización</button>
+            <button className="primb" onClick={() => setModal('quote')}>＋ Nueva cotización</button>
           </div>
           <div className="kpis">
-            <div className="kpi"><div className="kv">9</div><div className="kl">Enviadas este mes</div></div>
-            <div className="kpi"><div className="kv">4</div><div className="kl">Aceptadas</div></div>
-            <div className="kpi"><div className="kv">3</div><div className="kl">Por dar seguimiento</div></div>
-            <div className="kpi"><div className="kv">$31,400</div><div className="kl">Monto aceptado</div></div>
+            <div className="kpi"><div className="kv">{quotes?.kpis.mes ?? '—'}</div><div className="kl">Enviadas este mes</div></div>
+            <div className="kpi"><div className="kv">{quotes?.kpis.aceptadas ?? '—'}</div><div className="kl">Aceptadas</div></div>
+            <div className="kpi"><div className="kv">{quotes?.kpis.seguimiento ?? '—'}</div><div className="kl">Por dar seguimiento</div></div>
+            <div className="kpi"><div className="kv">{quotes?.kpis.montoAceptadoLabel ?? '—'}</div><div className="kl">Monto aceptado</div></div>
           </div>
           <div style={{ flex: 1, display: 'flex', padding: '14px 22px 18px', minHeight: 0 }}>
             <div className="pane" style={{ flex: 1 }}>
               <div className="qgrid lhd2"><span>Cotización</span><span>Equipo / servicio</span><span>Monto</span><span>Canal</span><span>Estado</span><span>Enviada</span></div>
               <div className="list">
-                {cots.map((q) => (
-                  <div key={q.folio} className="qgrid">
-                    <div><div className="lname">{q.name}</div><div className="qmono">{q.folio}</div></div>
-                    <span className="lcell">{q.eq}</span>
-                    <span className="qmt">{q.monto}</span>
-                    <span className={`chn ${CHX[q.ch].chip}`} style={{ justifySelf: 'start' }}>{q.ch}</span>
-                    <span className={`bdg ${QST[q.st].c}`} style={{ justifySelf: 'start' }}>{QST[q.st].lbl}</span>
-                    <span className="ltel">{q.time}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="cnote">Montos de demostración · en producción salen de tu lista de precios</div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {page === 'ag' && (
-        <>
-          <div className="hdr">
-            <div>
-              <div className="kick">Plataforma · Agenda</div>
-              <h1 className="ttl">Calendario de visitas</h1>
-              <p className="sub">Programa las visitas que salen de los leads del bot. Clic en un día para agendar. Datos de demostración.</p>
-            </div>
-            <button className="primb" onClick={() => openSched(today)}>＋ Programar visita</button>
-          </div>
-          <div className="kpis">
-            <div className="kpi"><div className="kv">{visits.length}</div><div className="kl">Visitas esta semana</div></div>
-            <div className="kpi"><div className="kv">{visitsToday.length}</div><div className="kl">Hoy</div></div>
-            <div className="kpi"><div className="kv">{visits.filter((v) => v.st === 'pend').length}</div><div className="kl">Por confirmar</div></div>
-            <div className="kpi"><div className="kv">{TECS.filter((t) => t.on).length}</div><div className="kl">Técnicos activos</div></div>
-          </div>
-          <div className="calbar">
-            <span className="navb" onClick={() => setCal((c) => (c.m === 0 ? { y: c.y - 1, m: 11 } : { y: c.y, m: c.m - 1 }))}>‹</span>
-            <span className="calmo">{MES[cal.m]} {cal.y}</span>
-            <span className="navb" onClick={() => setCal((c) => (c.m === 11 ? { y: c.y + 1, m: 0 } : { y: c.y, m: c.m + 1 }))}>›</span>
-            <span className="today-b" onClick={() => setCal({ y: today.getFullYear(), m: today.getMonth() })}>Hoy</span>
-            <span className="f1"></span>
-            <div className="vtoggle">
-              <span className={calView === 'month' ? 'vtb on' : 'vtb'} onClick={() => setCalView('month')}>Mes</span>
-              <span className={calView === 'week' ? 'vtb on' : 'vtb'} onClick={() => setCalView('week')}>Semana</span>
-            </div>
-          </div>
-          <div style={{ flex: 1, display: 'flex', padding: '0 22px 18px', minHeight: 0 }}>
-            <div className={calView === 'week' ? 'bcal week' : 'bcal'}>
-              <div className="bcwd"><span>Dom</span><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span></div>
-              <div className="bcgrid">
-                {calCells.map((cell, i) => {
-                  const dv = cell.out ? [] : visits.filter((v) => sameDay(v.date, cell.date)).sort((a, b) => a.h.localeCompare(b.h));
-                  const isToday = !cell.out && sameDay(cell.date, today);
+                {(quotes?.items ?? []).map((q) => {
+                  const st = QUOTE_STATUS[q.status] ?? { lbl: q.status, c: 'mutb' };
+                  const cx = chx(q.channel);
                   return (
-                    <div key={i} className={`bcell${cell.out ? ' bcout' : ''}${isToday ? ' bctoday' : ''}`} onClick={cell.out ? undefined : () => openSched(cell.date)}>
-                      <span className="bcn">{cell.date.getDate()}</span>
-                      {dv.slice(0, 3).map((v, j) => (
-                        <div key={j} className={`vchip vc-${v.st}`} onClick={(e) => e.stopPropagation()} title={`${v.what} · ${v.zone} · ${v.tec}`}><b>{v.h}</b> {v.name}</div>
-                      ))}
-                      {dv.length > 3 && <span className="vmore">+{dv.length - 3} más</span>}
+                    <div key={q.id} className={q.conversationId ? 'qgrid lrowc' : 'qgrid'} onClick={() => openConversation(q.conversationId)}>
+                      <div>
+                        <div className="lname">{q.clientName ?? (q.conversationId ? `Conversación #${q.conversationId}` : 'Sin conversación')}</div>
+                        <div className="qmono">{q.folio}</div>
+                      </div>
+                      <span className="lcell">{q.summary}</span>
+                      <span className="qmt">{q.montoLabel}</span>
+                      <span className={`chn ${cx.chip}`} style={{ justifySelf: 'start' }}>{channelLabel(q.channel)}</span>
+                      <span className={`bdg ${st.c}`} style={{ justifySelf: 'start' }}>{st.lbl}</span>
+                      <span className="ltel">{relative(q.creadoEn)}</span>
                     </div>
                   );
                 })}
+                {(!quotes || quotes.items.length === 0) && (
+                  <ListState loaded={!!quotes} loading={loading.crm} empty="Aún no hay cotizaciones. Cotiza desde una conversación." retryHint="No se pudieron cargar las cotizaciones." />
+                )}
               </div>
             </div>
           </div>
         </>
       )}
 
+      {/* ─────────────── Mantenimiento ─────────────── */}
       {page === 'rec' && (
         <>
           <div className="hdr">
             <div>
-              <div className="kick">Plataforma · Mantenimiento</div>
+              <div className="kick">AquaDemo · Mantenimiento</div>
               <h1 className="ttl">Recordatorios de mantenimiento</h1>
-              <p className="sub">Equipos instalados con su próximo cambio de filtros. Datos de demostración.</p>
+              <p className="sub">Equipos instalados con su próximo cambio de filtros.</p>
             </div>
-            <button className="primb" onClick={() => setEquipo({ name: leadName(), eq: 'Purificador 5 etapas', inst: '—', meses: 12, ch: channelLabel(thread?.channel) })}>＋ Registrar equipo</button>
+            <button className="primb" onClick={() => setModal('equipment')}>＋ Registrar equipo</button>
           </div>
           <div className="kpis">
-            <div className="kpi"><div className="kv">18</div><div className="kl">Equipos con seguimiento</div></div>
-            <div className="kpi"><div className="kv">5</div><div className="kl">Vencen este mes</div></div>
-            <div className="kpi"><div className="kv">3</div><div className="kl">Recordatorios activos</div></div>
-            <div className="kpi"><div className="kv">2</div><div className="kl">Reactivados este mes</div></div>
+            <div className="kpi"><div className="kv">{equipment?.kpis.total ?? '—'}</div><div className="kl">Equipos con seguimiento</div></div>
+            <div className="kpi"><div className="kv">{equipment?.kpis.vencenEsteMes ?? '—'}</div><div className="kl">Vencen este mes</div></div>
+            <div className="kpi"><div className="kv">{equipment?.kpis.vencidos ?? '—'}</div><div className="kl">Vencidos</div></div>
+            <div className="kpi"><div className="kv">{equipment?.kpis.recordatoriosActivos ?? '—'}</div><div className="kl">Recordatorios activos</div></div>
           </div>
           <div style={{ padding: '14px 22px 0' }}>
             <div className="chcard">
               <div className="chtop">
                 <span className="chic">↻</span>
-                <div style={{ flex: 1, minWidth: 0 }}><div className="chname">Recordatorio automático</div><div className="chdesc">El bot escribe al cliente 15 días antes del cambio, por su mismo canal, y ofrece agendar el servicio.</div></div>
-                <span className={`bdg ${recOn ? 'okb' : 'mutb'}`}>{recOn ? 'Activo' : 'Pausado'}</span>
-                <span className={recOn ? 'sw on' : 'sw'} onClick={() => setRecOn((v) => !v)}><span className="swk"></span></span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="chname">Recordatorio automático</div>
+                  <div className="chdesc">El bot escribe al cliente antes del cambio, por su mismo canal, y ofrece agendar el servicio.</div>
+                </div>
+                <span className={`bdg ${settings?.remindersOn ? 'okb' : 'mutb'}`}>{settings?.remindersOn ? 'Activo' : 'Pausado'}</span>
+                <span
+                  className={settings?.remindersOn ? 'sw on' : 'sw'}
+                  onClick={() => settings && saveSettings({ ...settings, remindersOn: !settings.remindersOn })}
+                ><span className="swk" /></span>
               </div>
             </div>
           </div>
@@ -601,92 +858,109 @@ export default function AdminPage() {
             <div className="pane" style={{ flex: 1 }}>
               <div className="rgrid2 lhd2"><span>Cliente / equipo</span><span>Instalado</span><span>Último servicio</span><span>Próximo cambio</span><span>Canal</span><span>Recordatorio</span></div>
               <div className="list">
-                {recs.map((r, i) => (
-                  <div key={i} className="rgrid2">
-                    <div><div className="lname">{r.name}</div><div className="ltel">{r.eq}</div></div>
-                    <span className="ltel">{r.inst}</span>
-                    <span className="ltel">{r.last}</span>
-                    <span className={`bdg ${r.dueC}`} style={{ justifySelf: 'start' }}>{r.due}</span>
-                    <span className={`chn ${CHX[r.ch].chip}`} style={{ justifySelf: 'start' }}>{r.ch}</span>
-                    <span className={`bdg ${r.recC}`} style={{ justifySelf: 'start' }}>{r.rec}</span>
-                  </div>
-                ))}
+                {(equipment?.items ?? []).map((e) => {
+                  const due = dueLabel(e.dueInDays);
+                  const cx = chx(e.channel);
+                  return (
+                    <div key={e.id} className={e.conversationId ? 'rgrid2 lrowc' : 'rgrid2'} onClick={() => openConversation(e.conversationId)}>
+                      <div>
+                        <div className="lname">{e.clientName ?? (e.conversationId ? `Conversación #${e.conversationId}` : 'Cliente sin nombre')}</div>
+                        <div className="ltel">{e.name}</div>
+                      </div>
+                      <span className="ltel">{isoToShort(e.installedOn)}</span>
+                      <span className="ltel">{e.lastServiceOn ? isoToShort(e.lastServiceOn) : 'nuevo'}</span>
+                      <span className={`bdg ${due.c}`} style={{ justifySelf: 'start' }}>{due.lbl}</span>
+                      <span className={`chn ${cx.chip}`} style={{ justifySelf: 'start' }}>{channelLabel(e.channel)}</span>
+                      <span className="bdg mutb" style={{ justifySelf: 'start' }}>{capitalize(e.reminderStatus)}</span>
+                    </div>
+                  );
+                })}
+                {(!equipment || equipment.items.length === 0) && (
+                  <ListState loaded={!!equipment} loading={loading.crm} empty="Aún no hay equipos registrados." retryHint="No se pudo cargar el mantenimiento." />
+                )}
               </div>
-              <div className="cnote">El recordatorio reactiva clientes existentes — servicio recurrente sin buscar leads nuevos</div>
             </div>
           </div>
         </>
       )}
 
+      {/* ─────────────── Reportes ─────────────── */}
       {page === 'rep' && (
         <>
           <div className="hdr">
             <div>
-              <div className="kick">Plataforma · Reportes</div>
+              <div className="kick">AquaDemo · Reportes</div>
               <h1 className="ttl">Métricas del bot</h1>
-              <p className="sub">Últimos 30 días · datos de demostración. Lo que el dueño revisa en 2 minutos cada lunes.</p>
+              <p className="sub">Últimos 30 días, calculados sobre las conversaciones reales de esta demo.</p>
             </div>
+            <button className="ghost" disabled={loading.crm} onClick={() => void loadReports()}>{loading.crm ? '↻ Actualizando…' : '↻ Actualizar'}</button>
           </div>
           <div className="kpis">
-            <div className="kpi"><div className="kv">214</div><div className="kl">Conversaciones</div></div>
-            <div className="kpi"><div className="kv">89</div><div className="kl">Leads con teléfono</div></div>
-            <div className="kpi"><div className="kv">31</div><div className="kl">Cotizaciones</div></div>
-            <div className="kpi"><div className="kv">$86,400</div><div className="kl">Ventas atribuidas</div></div>
+            <div className="kpi"><div className="kv">{reports?.conversaciones ?? '—'}</div><div className="kl">Conversaciones</div></div>
+            <div className="kpi"><div className="kv">{reports?.leadsConTelefono ?? '—'}</div><div className="kl">Leads con contacto</div></div>
+            <div className="kpi"><div className="kv">{reports?.cotizaciones ?? '—'}</div><div className="kl">Cotizaciones</div></div>
+            <div className="kpi"><div className="kv">{reports?.ventasAtribuidasLabel ?? '—'}</div><div className="kl">Ventas atribuidas</div></div>
           </div>
-          <div className="repmain">
-            <div className="chcard">
-              <div className="rept">Conversaciones por día</div>
-              <div className="repd">Últimas 2 semanas · todos los canales</div>
-              <div className="bars">{REPDAYS.map((v, i) => <div key={i} className="bar" style={{ height: `${Math.round((v / 19) * 100)}%` }} title={`${v} conversaciones`}></div>)}</div>
-              <div className="bxl"><span>hace 2 sem</span><span>hace 1 sem</span><span>hoy</span></div>
-            </div>
-            <div className="chcard">
-              <div className="rept">Leads por canal</div>
-              <div className="repd">89 leads capturados este mes</div>
-              <div style={{ marginTop: 8 }}>
-                {REPCH.map((c) => (
-                  <div key={c.n} className="hrow">
-                    <span className="hl">{c.n}</span>
-                    <div className="htrack"><div className="hfill" style={{ width: `${Math.round((c.v / 36) * 100)}%`, background: c.col }}></div></div>
-                    <span className="hv">{c.v}</span>
+          {reports ? (
+            <div className="repmain">
+              <div className="chcard">
+                <div className="rept">Conversaciones por día</div>
+                <div className="repd">Últimas 2 semanas · todos los canales</div>
+                <Bars data={reports.conversacionesPorDia} />
+                <div className="bxl">
+                  <span>{reports.conversacionesPorDia[0]?.label}</span>
+                  <span>{reports.conversacionesPorDia[reports.conversacionesPorDia.length - 1]?.label}</span>
+                </div>
+              </div>
+
+              <ChannelBreakdown data={reports.leadsPorCanal} />
+
+              <div className="chcard">
+                <div className="rept">Del mensaje a la venta</div>
+                <div className="repd">Embudo del periodo</div>
+                {reports.embudo.map((f, i) => (
+                  <div key={f.name} className="frow">
+                    <div className="ftop"><span>{f.name}</span><span className="fpct">{f.value} · {f.pct}%</span></div>
+                    <div className="ftrack">
+                      <div className="ffill" style={{ width: `${f.pct}%`, background: `color-mix(in oklab, var(--acc) ${100 - i * 16}%, #07222E)` }} />
+                    </div>
                   </div>
                 ))}
               </div>
-              <p className="repd" style={{ marginTop: 14 }}>WhatsApp genera 4 de cada 10 leads — el canal que hoy se atiende a mano.</p>
-            </div>
-            <div className="chcard">
-              <div className="rept">Del mensaje a la venta</div>
-              <div className="repd">Embudo del mes</div>
-              {REPFUN.map((f, i) => (
-                <div key={f.n} className="frow">
-                  <div className="ftop"><span>{f.n}</span><span className="fpct">{f.v} · {f.p}</span></div>
-                  <div className="ftrack"><div className="ffill" style={{ width: `${Math.round((f.v / 214) * 100)}%`, background: `color-mix(in oklab, var(--acc) ${100 - i * 16}%, #07222E)` }}></div></div>
+
+              <div className="chcard">
+                <div className="rept">Hallazgos del periodo</div>
+                <div className="repd">Los números que justifican el bot</div>
+                <div style={{ marginTop: 4 }}>
+                  {reports.hallazgos.map((h, i) => (
+                    <div key={h.text} className="insrow" style={i === reports.hallazgos.length - 1 ? { borderBottom: 0 } : undefined}>
+                      <span className="insn">{h.value}</span>
+                      <span className="insd">{h.text}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <div className="chcard">
-              <div className="rept">Hallazgos del mes</div>
-              <div className="repd">Los números que justifican el bot</div>
-              <div style={{ marginTop: 4 }}>
-                <div className="insrow"><span className="insn">41%</span><span className="insd">de los mensajes llegan fuera de horario. Antes se contestaban al día siguiente; hoy el bot responde al momento.</span></div>
-                <div className="insrow"><span className="insn">&lt; 5 s</span><span className="insd">primera respuesta en cualquier canal, contra 3.2 h de promedio atendiendo a mano.</span></div>
-                <div className="insrow"><span className="insn">71%</span><span className="insd">de conversaciones resueltas sin intervención humana: precio, cobertura, mantenimiento y agenda.</span></div>
-                <div className="insrow" style={{ borderBottom: 0 }}><span className="insn">12</span><span className="insd">clientes existentes reactivados por recordatorios de mantenimiento este trimestre.</span></div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div style={{ flex: 1, display: 'flex', padding: '14px 22px 18px' }}>
+              <div className="pane" style={{ flex: 1 }}>
+                <div className="cnote" style={{ margin: 'auto', border: 0 }}>{loading.crm ? 'Calculando métricas…' : 'No se pudieron cargar los reportes.'}</div>
+              </div>
+            </div>
+          )}
         </>
       )}
 
+      {/* ─────────────── Base de conocimiento ─────────────── */}
       {page === 'kb' && (
         <>
           <div className="hdr">
             <div>
-              <div className="kick">Plataforma · Conocimiento</div>
+              <div className="kick">AquaDemo · Conocimiento</div>
               <h1 className="ttl">Base de conocimiento</h1>
-              <p className="sub">Lo que el bot sabe responder. {kb?.total ?? 0} documentos · {kb?.chunks ?? 0} fragmentos indexados · se actualiza sin tocar código.</p>
+              <p className="sub">Lo que el bot sabe responder. {kb?.total ?? '—'} documentos · {kb?.chunks ?? '—'} fragmentos indexados · se actualiza sin tocar código.</p>
             </div>
-            <button className="ghost" onClick={() => void loadKb()}>↻ Actualizar</button>
+            <button className="primb" onClick={() => setModal('doc')}>＋ Agregar documento</button>
           </div>
           <div className="main" style={{ gridTemplateColumns: '340px 1fr' }}>
             <div className="pane">
@@ -697,13 +971,14 @@ export default function AdminPage() {
                     <div className="kbt">{d.title}</div>
                     <div className="kbm">
                       <span className="chn">{d.category || 'general'}</span>
-                      <span className={`bdg ${d.activo ? 'okb' : 'mutb'}`}>{d.activo ? 'Activo' : 'Inactivo'}</span>
                       <span className={`bdg ${d.chunkCount > 0 ? 'okb' : 'warn'}`}>{d.chunkCount > 0 ? 'Indexado' : 'Sin indexar'}</span>
                       <span className="ctime">{relative(d.actualizadoEn || d.creadoEn)}</span>
                     </div>
                   </div>
                 ))}
-                {kb && kbDocs.length === 0 && <div className="cnote" style={{ borderTop: 0 }}>Aún no hay documentos en la base de conocimiento.</div>}
+                {(!kb || kbDocs.length === 0) && (
+                  <ListState loaded={!!kb} loading={loading.kb} empty="Aún no hay documentos." retryHint="No se pudo cargar la base de conocimiento." />
+                )}
               </div>
             </div>
             <div className="pane">
@@ -715,319 +990,214 @@ export default function AdminPage() {
                   <div className="kbody">{doc.content}</div>
                   <div className="kmeta">
                     <span className={`bdg ${doc.activo ? 'okb' : 'mutb'}`}>{doc.activo ? 'Activo' : 'Inactivo'}</span>
-                    <span className={`bdg ${doc.chunkCount > 0 ? 'okb' : 'warn'}`}>{doc.chunkCount > 0 ? 'Indexado' : 'Sin indexar'}</span>
                     <span className="ltel">{doc.chunkCount} fragmentos · actualizado {relative(doc.actualizadoEn || doc.creadoEn)}</span>
                   </div>
                 </div>
               ) : (
-                <div className="cnote" style={{ margin: 'auto', border: 0 }}>Selecciona un documento para ver su contenido.</div>
+                <div className="cnote" style={{ margin: 'auto', border: 0 }}>
+                  {!kb ? (loading.kb ? 'Cargando documentos…' : 'No se pudo cargar la base de conocimiento.') : 'Selecciona un documento para ver su contenido.'}
+                </div>
               )}
             </div>
           </div>
         </>
       )}
 
+      {/* ─────────────── Canales ─────────────── */}
       {page === 'ch' && (
         <>
           <div className="hdr">
             <div>
-              <div className="kick">Plataforma · Canales</div>
+              <div className="kick">AquaDemo · Canales</div>
               <h1 className="ttl">Canales</h1>
-              <p className="sub">Un mismo bot y una sola bandeja para todos los canales donde preguntan.</p>
+              <p className="sub">Un mismo bot y una sola bandeja para todos los lugares donde ya te escriben.</p>
             </div>
           </div>
           <div className="chmain">
             <div className="chcol">
-              <ChannelCard ic="WA" name="WhatsApp Business" desc="Se habilita con número verificado" on={chOn.whatsapp} onLbl="Demo" toggle={() => setChOn((s) => ({ ...s, whatsapp: !s.whatsapp }))} />
-              <ChannelCard ic="FB" name="Facebook Messenger" desc="Configuración demo · conecta tu página cuando esté listo" on={chOn.facebook} onLbl="Demo" toggle={() => setChOn((s) => ({ ...s, facebook: !s.facebook }))} />
-              <ChannelCard ic="IG" name="Instagram DM" desc="Configuración demo · conecta tu cuenta cuando esté listo" on={chOn.instagram} onLbl="Demo" toggle={() => setChOn((s) => ({ ...s, instagram: !s.instagram }))} />
-              <ChannelCard ic="‹/›" name="Widget web" desc="Instalado en la landing demo" on={chOn.web} onLbl="Activo" toggle={() => setChOn((s) => ({ ...s, web: !s.web }))} snip={'<scr' + 'ipt src="https://aquademo.mx/embed.js" async></scr' + 'ipt>'} />
+              <ChannelCard ic="WA" name="WhatsApp Business" desc="Se habilita con número verificado" on={chOn.whatsapp} toggle={() => setChOn((s) => ({ ...s, whatsapp: !s.whatsapp }))} />
+              <ChannelCard ic="FB" name="Facebook Messenger" desc="Conecta tu página cuando esté listo" on={chOn.facebook} toggle={() => setChOn((s) => ({ ...s, facebook: !s.facebook }))} />
+              <ChannelCard ic="IG" name="Instagram DM" desc="Conecta tu cuenta cuando esté listo" on={chOn.instagram} toggle={() => setChOn((s) => ({ ...s, instagram: !s.instagram }))} />
+              <ChannelCard ic="‹/›" name="Widget web" desc="La cajita instalada en la landing" on={chOn.web} toggle={() => setChOn((s) => ({ ...s, web: !s.web }))} snip={'<scr' + 'ipt src="https://aquademo.mx/embed.js" async></scr' + 'ipt>'} />
+              <p className="cnote" style={{ borderTop: 0, textAlign: 'left' }}>
+                Los interruptores de esta página son de demostración: no se guardan en el servidor.
+              </p>
             </div>
             <div className="pane">
               <div className="phead">Así se ve la cajita en tu página</div>
-              <div className="prevb"><div style={{ width: 'min(340px, 100%)', height: 480, maxWidth: '100%' }}><WidgetPreview name={cfg.botName} greet={cfg.greet} /></div></div>
+              <div className="prevb">
+                <div style={{ width: 'min(340px, 100%)', height: 480, maxWidth: '100%' }}>
+                  <WidgetPreview name={settings?.botName ?? 'AquaDemo'} greeting={settings?.greeting ?? ''} />
+                </div>
+              </div>
             </div>
           </div>
         </>
       )}
 
+      {/* ─────────────── Configuración del bot ─────────────── */}
       {page === 'cfg' && (
         <>
           <div className="hdr">
             <div>
-              <div className="kick">Plataforma · Configuración</div>
+              <div className="kick">AquaDemo · Configuración</div>
               <h1 className="ttl">Configuración del bot</h1>
               <p className="sub">Nombre, tono y reglas del asistente. Los cambios se ven al instante en la vista previa.</p>
             </div>
+            <button className="ghost" disabled={busy || !settings} onClick={() => settings && saveSettings(settings)}>
+              {busy ? 'Guardando…' : 'Guardar cambios'}
+            </button>
           </div>
-          <div className="chmain">
-            <div className="chcol">
-              <div className="chcard">
-                <div className="chname">Identidad</div>
-                <span className="fld">Nombre del asistente</span>
-                <input className="cin w100" value={cfg.botName} onChange={(e) => setCfg((c) => ({ ...c, botName: e.target.value }))} />
-                <span className="fld">Saludo inicial</span>
-                <input className="cin w100" value={cfg.greet} onChange={(e) => setCfg((c) => ({ ...c, greet: e.target.value }))} />
-                <span className="fld">Tono de conversación</span>
-                <div className="seg">
-                  {TONES.map((t) => <span key={t.k} className={cfg.tone === t.k ? 'sgb sgon' : 'sgb'} onClick={() => setCfg((c) => ({ ...c, tone: t.k }))}>{t.lbl}</span>)}
+          {settings ? (
+            <div className="chmain">
+              <div className="chcol">
+                <div className="chcard">
+                  <div className="chname">Identidad</div>
+                  <span className="fld">Nombre del asistente</span>
+                  <input className="cin w100 bbox" value={settings.botName} onChange={(e) => setSettings({ ...settings, botName: e.target.value })} />
+                  <span className="fld">Saludo inicial</span>
+                  <input className="cin w100 bbox" value={settings.greeting} onChange={(e) => setSettings({ ...settings, greeting: e.target.value })} />
+                  <span className="fld">Tono de conversación</span>
+                  <div className="seg">
+                    {TONES.map((t) => (
+                      <span key={t.k} className={settings.tone === t.k ? 'sgb sgon' : 'sgb'} onClick={() => setSettings({ ...settings, tone: t.k })}>{t.lbl}</span>
+                    ))}
+                  </div>
                 </div>
-              </div>
-              <div className="chcard">
-                <div className="chname">Comportamiento</div>
-                <div style={{ marginTop: 6 }}>
-                  {CFGSW.map((w) => (
-                    <div key={w.k} className="swrow">
-                      <div className="swt"><div className="swn">{w.n}</div><div className="swd">{w.d}</div></div>
-                      <span className={cfgSw[w.k] ? 'sw on' : 'sw'} onClick={() => setCfgSw((s) => ({ ...s, [w.k]: !s[w.k] }))}><span className="swk"></span></span>
+
+                <div className="chcard">
+                  <div className="chname">Comportamiento</div>
+                  <div style={{ marginTop: 6 }}>
+                    {CFG_SWITCHES.map((s) => (
+                      <div key={s.k} className="swrow">
+                        <div className="swt"><div className="swn">{s.n}</div><div className="swd">{s.d}</div></div>
+                        <span
+                          className={settings[s.k] ? 'sw on' : 'sw'}
+                          onClick={() => setSettings(toggleBool(settings, s.k))}
+                        ><span className="swk" /></span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="chcard">
+                  <div className="chname">Precios en el chat</div>
+                  {PRICE_RULES.map((p) => (
+                    <div key={p.k} className={settings.priceRule === p.k ? 'rrow ron' : 'rrow'} onClick={() => setSettings({ ...settings, priceRule: p.k })}>
+                      <span className="rdot2" />
+                      <div><div className="swn">{p.n}</div><div className="swd">{p.d}</div></div>
                     </div>
                   ))}
                 </div>
               </div>
-              <div className="chcard">
-                <div className="chname">Precios en el chat</div>
-                {PRICERULES.map((p) => (
-                  <div key={p.k} className={cfg.priceRule === p.k ? 'rrow ron' : 'rrow'} onClick={() => setCfg((c) => ({ ...c, priceRule: p.k }))}>
-                    <span className="rdot2"></span>
-                    <div><div className="swn">{p.n}</div><div className="swd">{p.d}</div></div>
+
+              <div className="pane">
+                <div className="phead">Vista previa en vivo</div>
+                <div className="prevb">
+                  <div style={{ width: 'min(340px, 100%)', height: 480, maxWidth: '100%' }}>
+                    <WidgetPreview name={settings.botName} greeting={settings.greeting} />
                   </div>
-                ))}
+                </div>
+                <div className="cnote">Los cambios se guardan con “Guardar cambios” y sobreviven al recargar.</div>
               </div>
             </div>
-            <div className="pane">
-              <div className="phead">Vista previa en vivo</div>
-              <div className="prevb"><div style={{ width: 'min(340px, 100%)', height: 480, maxWidth: '100%' }}><WidgetPreview name={cfg.botName} greet={cfg.greet} /></div></div>
-              <div className="cnote">Configuración de demostración · en producción se guarda en tu panel</div>
+          ) : (
+            <div style={{ flex: 1, display: 'flex', padding: '14px 22px 18px' }}>
+              <div className="pane" style={{ flex: 1 }}>
+                <div className="cnote" style={{ margin: 'auto', border: 0 }}>Cargando la configuración…</div>
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
 
-      {sched && (
-        <div className="ovl" onClick={() => setSched(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="mh">
-              <div><div className="mtl">Agendar visita</div><div className="msubx">Para {sched.name} · sale del lead del bot</div></div>
-              <button className="mx" onClick={() => setSched(null)}>×</button>
-            </div>
-            <div className="mbd">
-              <span className="fld" style={{ marginTop: 2 }}>Cliente</span>
-              <div className="combo">
-                <div className="combtn" onClick={() => patchSched({ cliOpen: !sched.cliOpen, calOpen: false, tecOpen: false })}>
-                  <IcoUser />
-                  <div className="f1" style={{ minWidth: 0 }}><div className="cbn">{sched.name}</div><div className="cbr">{sched.convoId ? `Conversación #${sched.convoId}` : 'Cliente nuevo'}</div></div>
-                  <span className="chev">▾</span>
-                </div>
-                {sched.cliOpen && (() => {
-                  const q = sched.cliQuery.toLowerCase();
-                  const opts = allItems.filter((c) => !q || `${c.visitorName || ''} ${channelLabel(c.channel)}`.toLowerCase().includes(q));
-                  return (
-                    <>
-                      <div className="popcatch" onClick={(e) => { e.stopPropagation(); patchSched({ cliOpen: false }); }}></div>
-                      <div className="combox cbdown">
-                        <div className="comsrch"><IcoSearch /><input placeholder="Buscar cliente…" value={sched.cliQuery} onChange={(e) => patchSched({ cliQuery: e.target.value })} /></div>
-                        <div className="comlist">
-                          {opts.map((c) => (
-                            <div key={c.id} className={sched.convoId === c.id ? 'comitem comon' : 'comitem'} onClick={() => patchSched({ convoId: c.id, name: c.visitorName || `Conversación #${c.id}`, cliOpen: false, cliQuery: '' })}>
-                              <span className="comchk">{sched.convoId === c.id ? '✓' : ''}</span>
-                              <div className="f1" style={{ minWidth: 0 }}><div className="cbn">{c.visitorName || `Conversación #${c.id}`}</div><div className="cbr">{channelLabel(c.channel)} · {c.originPage || '—'}</div></div>
-                            </div>
-                          ))}
-                          {opts.length === 0 && <div className="comempty">Sin clientes que coincidan</div>}
-                        </div>
-                      </div>
-                    </>
-                  );
-                })()}
-              </div>
-
-              <span className="fld">Día de la visita</span>
-              <div className="combo">
-                <div className="combtn" onClick={() => patchSched({ calOpen: !sched.calOpen, cliOpen: false, tecOpen: false })}>
-                  <IcoCal />
-                  <div className="cbn f1">{WD_LONG[sched.date.getDay()]} {sched.date.getDate()} de {MES[sched.date.getMonth()].toLowerCase()}, {sched.date.getFullYear()}</div>
-                  <span className="chev">▾</span>
-                </div>
-                {sched.calOpen && (
-                  <>
-                    <div className="popcatch" onClick={(e) => { e.stopPropagation(); patchSched({ calOpen: false }); }}></div>
-                    <div className="combox cbdown">
-                      <div className="cal calbare">
-                        <div className="calh">
-                          <span className="calnav" onClick={() => patchSched({ calMonth: new Date(sched.calMonth.getFullYear(), sched.calMonth.getMonth() - 1, 1) })}>‹</span>
-                          <span className="calm">{MES[sched.calMonth.getMonth()]} de {sched.calMonth.getFullYear()}</span>
-                          <span className="calnav" onClick={() => patchSched({ calMonth: new Date(sched.calMonth.getFullYear(), sched.calMonth.getMonth() + 1, 1) })}>›</span>
-                        </div>
-                        <div className="calgrid">
-                          {['D', 'L', 'M', 'M', 'J', 'V', 'S'].map((w, i) => <span key={i} className="calwd">{w}</span>)}
-                          {monthGrid(sched.calMonth.getFullYear(), sched.calMonth.getMonth()).map((cell, i) => {
-                            const inM = !cell.out;
-                            const isToday = inM && sameDay(cell.date, today);
-                            const isSel = inM && sameDay(cell.date, sched.date);
-                            const has = inM && visits.some((v) => sameDay(v.date, cell.date));
-                            let cls = 'cald';
-                            if (!inM) cls += ' caldis';
-                            else { cls += ' calpick'; if (isToday) cls += ' caltoday'; if (isSel) cls += ' calsel'; }
-                            return (
-                              <span key={i} className={cls} onClick={inM ? () => patchSched({ date: cell.date, calOpen: false }) : undefined}>
-                                {cell.date.getDate()}
-                                {has && <span className="caldot"></span>}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="fx gap12" style={{ marginTop: 2 }}>
-                <div style={{ flex: 1 }}><span className="fld">Hora</span><input className="cin w100" value={sched.hora} onChange={(e) => patchSched({ hora: e.target.value })} /></div>
-                <div style={{ flex: 2 }}><span className="fld">Zona</span><input className="cin w100" value={sched.zone} onChange={(e) => patchSched({ zone: e.target.value })} /></div>
-              </div>
-              <span className="fld">Servicio</span>
-              <input className="cin w100" value={sched.what} onChange={(e) => patchSched({ what: e.target.value })} />
-
-              <span className="fld">Técnico asignado</span>
-              <div className="combo">
-                {(() => { const t = TECS.find((x) => x.name === sched.tec) ?? TECS[0]; const i = TECS.indexOf(t); return (
-                  <div className="combtn" onClick={() => patchSched({ tecOpen: !sched.tecOpen, cliOpen: false, calOpen: false })}>
-                    <span className={`avph avph-sm avc${i}`}>{tecInitials(t.name)}<span className={`avst ${t.on ? 'avon' : 'avoff'}`}></span></span>
-                    <div style={{ flex: 1, minWidth: 0 }}><div className="cbn">{t.name}</div><div className="cbr">{t.role} · {t.zone}</div></div>
-                    <span className="chev">▾</span>
-                  </div>
-                ); })()}
-                {sched.tecOpen && (() => {
-                  const q = sched.tecQuery.toLowerCase();
-                  const opts = TECS.map((t, i) => ({ t, i })).filter(({ t }) => !q || `${t.name} ${t.role} ${t.zone}`.toLowerCase().includes(q));
-                  return (
-                    <>
-                      <div className="popcatch" onClick={(e) => { e.stopPropagation(); patchSched({ tecOpen: false }); }}></div>
-                      <div className="combox">
-                        <div className="comsrch"><IcoSearch /><input placeholder="Buscar por nombre, especialidad o zona…" value={sched.tecQuery} onChange={(e) => patchSched({ tecQuery: e.target.value })} /></div>
-                        <div className="comlist">
-                          {opts.map(({ t, i }) => (
-                            <div key={t.name} className={sched.tec === t.name ? 'comitem comon' : 'comitem'} onClick={() => patchSched({ tec: t.name, tecOpen: false, tecQuery: '' })}>
-                              <span className="comchk">{sched.tec === t.name ? '✓' : ''}</span>
-                              <span className={`avph avc${i}`}>{tecInitials(t.name)}<span className={`avst ${t.on ? 'avon' : 'avoff'}`}></span></span>
-                              <div style={{ flex: 1, minWidth: 0 }}><div className="cbn">{t.name}</div><div className="cbr">{t.role} · {t.zone}</div></div>
-                              <span className={`bdg ${t.on ? 'okb' : 'warn'}`}>{t.on ? 'Disponible' : 'En ruta'}</span>
-                            </div>
-                          ))}
-                          {opts.length === 0 && <div className="comempty">Sin técnicos que coincidan</div>}
-                        </div>
-                      </div>
-                    </>
-                  );
-                })()}
-              </div>
-            </div>
-            <div className="mf">
-              <button className="bclose" onClick={() => setSched(null)}>Cancelar</button>
-              <button className="btake" onClick={saveSched}>Agendar visita</button>
-            </div>
-          </div>
-        </div>
+      {/* ─────────────── Modales ─────────────── */}
+      {modal === 'quote' && (
+        <QuoteModal
+          clientName={threadName}
+          channel={thread?.channel ?? 'web'}
+          contextText={contextText}
+          busy={busy}
+          onClose={() => setModal(null)}
+          onSubmit={saveQuote}
+        />
       )}
 
-      {quote && (
-        <div className="ovl" onClick={() => setQuote(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="mh">
-              <div><div className="mtl">Nueva cotización</div><div className="msubx">Para {quote.name} · sale del lead del bot</div></div>
-              <button className="mx" onClick={() => setQuote(null)}>×</button>
-            </div>
-            <div className="mbd">
-              <span className="fld" style={{ marginTop: 2 }}>Equipo / servicio</span>
-              <input className="cin w100" value={quote.eq} onChange={(e) => setQuote({ ...quote, eq: e.target.value })} />
-              <div className="fx gap12" style={{ marginTop: 2 }}>
-                <div style={{ flex: 1 }}><span className="fld">Monto (MXN)</span><input className="cin w100" value={quote.monto} placeholder="$0,000" onChange={(e) => setQuote({ ...quote, monto: e.target.value })} /></div>
-                <div style={{ flex: 1 }}>
-                  <span className="fld">Estado</span>
-                  <div className="seg">
-                    {(['env', 'acc'] as QuoteSt[]).map((k) => <span key={k} className={quote.st === k ? 'sgb sgon' : 'sgb'} onClick={() => setQuote({ ...quote, st: k })}>{QST[k].lbl}</span>)}
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="mf">
-              <button className="bclose" onClick={() => setQuote(null)}>Cancelar</button>
-              <button className="btake" onClick={saveQuote}>Enviar cotización</button>
-            </div>
-          </div>
-        </div>
+      {modal === 'sched' && (
+        <ScheduleModal
+          conversations={allItems}
+          technicians={technicians}
+          initialConversationId={selectedId}
+          initialDay={schedDay}
+          contextText={contextText}
+          markedDays={markedDays}
+          busy={busy}
+          onClose={() => { setModal(null); setSchedDay(undefined); }}
+          onSubmit={saveVisit}
+        />
       )}
 
-      {equipo && (
-        <div className="ovl" onClick={() => setEquipo(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="mh">
-              <div><div className="mtl">Registrar equipo instalado</div><div className="msubx">Para {equipo.name} · activa el recordatorio automático</div></div>
-              <button className="mx" onClick={() => setEquipo(null)}>×</button>
-            </div>
-            <div className="mbd">
-              <span className="fld" style={{ marginTop: 2 }}>Equipo / modelo</span>
-              <input className="cin w100" value={equipo.eq} onChange={(e) => setEquipo({ ...equipo, eq: e.target.value })} />
-              <span className="fld">Instalado</span>
-              <input className="cin w100" value={equipo.inst} onChange={(e) => setEquipo({ ...equipo, inst: e.target.value })} />
-              <span className="fld">Próximo cambio de filtros</span>
-              <div className="seg">
-                {[6, 12, 24].map((n) => <span key={n} className={equipo.meses === n ? 'sgb sgon' : 'sgb'} onClick={() => setEquipo({ ...equipo, meses: n })}>{n} meses</span>)}
-              </div>
-            </div>
-            <div className="mf">
-              <button className="bclose" onClick={() => setEquipo(null)}>Cancelar</button>
-              <button className="btake" onClick={saveEquipo}>Registrar equipo</button>
-            </div>
-          </div>
-        </div>
+      {modal === 'equipment' && (
+        <EquipmentModal
+          conversationId={selectedId}
+          clientName={selectedId ? threadName : 'Cliente nuevo'}
+          defaultName={lead?.interestName ?? undefined}
+          busy={busy}
+          onClose={() => setModal(null)}
+          onSubmit={saveEquipment}
+        />
+      )}
+
+      {modal === 'doc' && (
+        <KbDocModal busy={busy} onClose={() => setModal(null)} onSubmit={saveDoc} />
       )}
     </div>
   );
 }
 
-function ChannelCard({ ic, name, desc, on, onLbl, fixed, toggle, snip }: { ic: string; name: string; desc: string; on?: boolean; onLbl?: string; fixed?: boolean; toggle?: () => void; snip?: string }) {
-  const badgeCls = fixed ? 'mutb' : on ? 'okb' : 'mutb';
-  const badgeLbl = fixed ? 'Próximamente' : on ? onLbl : 'Pausado';
-  const swCls = fixed ? 'sw swoff' : on ? 'sw on' : 'sw';
+/** Barras de conversaciones por día. La altura es relativa al día más alto del periodo. */
+function Bars({ data }: { data: { label: string; value: number }[] }) {
+  const max = Math.max(1, ...data.map((d) => d.value));
+  return (
+    <div className="bars">
+      {data.map((d) => (
+        <div key={d.label} className="bar" style={{ height: `${(d.value / max) * 100}%` }} title={`${d.label} · ${d.value} conversaciones`} />
+      ))}
+    </div>
+  );
+}
+
+/** Leads por canal. Las barras se normalizan contra el canal más alto, no contra el total. */
+function ChannelBreakdown({ data }: { data: { name: string; value: number; color: string }[] }) {
+  const max = Math.max(1, ...data.map((c) => c.value));
+  const total = data.reduce((sum, c) => sum + c.value, 0);
+  return (
+    <div className="chcard">
+      <div className="rept">Leads por canal</div>
+      <div className="repd">{total} leads en el periodo</div>
+      <div style={{ marginTop: 8 }}>
+        {data.map((c) => (
+          <div key={c.name} className="hrow">
+            <span className="hl">{c.name}</span>
+            <div className="htrack"><div className="hfill" style={{ width: `${(c.value / max) * 100}%`, background: c.color }} /></div>
+            <span className="hv">{c.value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ChannelCard({ ic, name, desc, on, toggle, snip }: { ic: string; name: string; desc: string; on: boolean; toggle: () => void; snip?: string }) {
   return (
     <div className="chcard">
       <div className="chtop">
         <span className="chic">{ic}</span>
         <div style={{ flex: 1, minWidth: 0 }}><div className="chname">{name}</div><div className="chdesc">{desc}</div></div>
-        <span className={`bdg ${badgeCls}`}>{badgeLbl}</span>
-        <span className={swCls} onClick={fixed ? undefined : toggle}><span className="swk"></span></span>
+        <span className={`bdg ${on ? 'okb' : 'mutb'}`}>{on ? 'Activo' : 'Pausado'}</span>
+        <span className={on ? 'sw on' : 'sw'} onClick={toggle}><span className="swk" /></span>
       </div>
       {snip && <div className="snip">{snip}</div>}
-    </div>
-  );
-}
-
-// Vista estática del widget (idéntica a Widget Bot) para el preview de Canales y Configuración.
-function WidgetPreview({ name = 'AquaDemo', greet }: { name?: string; greet?: string }) {
-  return (
-    <div className="wbx">
-      <div className="wbh">
-        <div className="wbt">
-          <span className="wlogo"><Drop size={20} fill="#fff" /></span>
-          <div>
-            <div className="wkick">Asistente de cotización</div>
-            <div className="wname">{name}</div>
-            <div className="wst"><span className="wdot"></span>Respuesta automática activa</div>
-          </div>
-        </div>
-        <div className="wqi"><span className="wq">Precio</span><span className="wq">Zona</span><span className="wq">Agenda</span></div>
-      </div>
-      <div className="wbody">
-        <div className="wrow"><span className="wav"><Drop size={14} fill="#fff" /></span><div className="wm wmb">{greet || 'Hola. Te ayudo a resolver dudas rápidas, entender qué necesitas y dejar tu solicitud lista para cotizar.'}</div></div>
-        <div className="wrow wrv"><div className="wm wmv">Quiero dejar de comprar garrafones.</div></div>
-        <div className="wrow"><span className="wav"><Drop size={14} fill="#fff" /></span><div className="wm wmb">Claro. ¿Es para casa, oficina o negocio y en qué zona estás?</div></div>
-      </div>
-      <div className="wfoot">
-        <div className="wchips"><span className="wchip">Quiero cotizar para casa</span><span className="wchip">Tengo negocio u oficina</span></div>
-        <div className="wcomp"><input className="wcin" placeholder="Escribe tu mensaje…" readOnly /><button className="wsend">→</button></div>
-      </div>
     </div>
   );
 }

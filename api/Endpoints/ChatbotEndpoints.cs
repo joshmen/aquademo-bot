@@ -243,6 +243,73 @@ public static class ChatbotEndpoints
         // Base de conocimiento real (kb_documents + conteo de chunks). Por defecto solo activos.
         agent.MapGet("/kb-documents", async (bool? includeInactive, AgentService svc, CancellationToken ct) =>
             Results.Ok(await svc.ListKbDocumentsAsync(includeInactive ?? false, ct)));
+
+        agent.MapPost("/kb-documents", async (CreateKbDocRequest? body, CrmService crm, CancellationToken ct) =>
+        {
+            if (body is null) return Results.BadRequest(new { error = "datos requeridos" });
+            try { return Results.Ok(await crm.CreateKbDocumentAsync(body, ct)); }
+            catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+        });
+
+        MapCrm(agent);
+    }
+
+    // ── CRM del backoffice (cotizaciones, agenda, mantenimiento, reportes, config) ──
+    private static void MapCrm(IEndpointRouteBuilder agent)
+    {
+        // Catalogo y plantilla de tecnicos: constantes del dominio, sin persistencia.
+        agent.MapGet("/catalog", () => Results.Ok(
+            Catalog.Items.Select(p => new CatalogItemDto(p.Id, p.Name, p.Desc, p.Price, p.Kw))));
+
+        agent.MapGet("/technicians", () => Results.Ok(
+            Technicians.All.Select(t => new TechnicianDto(t.Id, t.Name, t.Role, t.Zone, t.Photo, t.Available))));
+
+        agent.MapGet("/quotes", async (CrmService crm, CancellationToken ct) =>
+            Results.Ok(await crm.ListQuotesAsync(ct)));
+
+        agent.MapPost("/quotes", async (CreateQuoteRequest? body, CrmService crm, HttpContext ctx, CancellationToken ct) =>
+        {
+            if (body is null) return Results.BadRequest(new { error = "datos requeridos" });
+            var quote = await crm.CreateQuoteAsync(body, AgentId(ctx), ct);
+            return quote is null
+                ? Results.BadRequest(new { error = "la cotizacion necesita al menos una linea del catalogo" })
+                : Results.Ok(quote);
+        });
+
+        agent.MapGet("/visits", async (CrmService crm, CancellationToken ct) =>
+            Results.Ok(await crm.ListVisitsAsync(ct)));
+
+        agent.MapPost("/visits", async (CreateVisitRequest? body, CrmService crm, CancellationToken ct) =>
+        {
+            if (body is null) return Results.BadRequest(new { error = "datos requeridos" });
+            var visit = await crm.CreateVisitAsync(body, ct);
+            return visit is null
+                ? Results.BadRequest(new { error = "dia y hora son obligatorios" })
+                : Results.Ok(visit);
+        });
+
+        agent.MapGet("/equipment", async (CrmService crm, CancellationToken ct) =>
+            Results.Ok(await crm.ListEquipmentAsync(ct)));
+
+        agent.MapPost("/equipment", async (CreateEquipmentRequest? body, CrmService crm, CancellationToken ct) =>
+        {
+            if (body is null) return Results.BadRequest(new { error = "datos requeridos" });
+            var equipment = await crm.CreateEquipmentAsync(body, ct);
+            return equipment is null
+                ? Results.BadRequest(new { error = "el equipo necesita nombre" })
+                : Results.Ok(equipment);
+        });
+
+        agent.MapGet("/reports", async (CrmService crm, CancellationToken ct) =>
+            Results.Ok(await crm.ReportsAsync(ct)));
+
+        agent.MapGet("/settings", async (CrmService crm, CancellationToken ct) =>
+            Results.Ok(await crm.GetSettingsAsync(ct)));
+
+        agent.MapPut("/settings", async (BotSettingsDto? body, CrmService crm, CancellationToken ct) =>
+            body is null
+                ? Results.BadRequest(new { error = "datos requeridos" })
+                : Results.Ok(await crm.UpdateSettingsAsync(body, ct)));
     }
 
     private static string AgentId(HttpContext ctx)

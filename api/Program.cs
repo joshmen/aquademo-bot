@@ -60,7 +60,8 @@ builder.Services.AddCors(options =>
         if (builder.Environment.IsDevelopment())
             p.SetIsOriginAllowed(_ => true).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
         else if (allowedOrigins.Length > 0)
-            p.WithOrigins(allowedOrigins).AllowAnyHeader().WithMethods("GET", "POST").AllowCredentials();
+            // PUT: /agent/settings (configuracion del bot). Solo la consola, con JWT SUPER_ADMIN.
+            p.WithOrigins(allowedOrigins).AllowAnyHeader().WithMethods("GET", "POST", "PUT").AllowCredentials();
     });
     // Default policy restrictiva (audit 2026-07-02): app.UseCors() sin nombre la
     // aplica, asi que si un endpoint olvida RequireCors recibe la allowlist en prod
@@ -144,6 +145,7 @@ builder.Services.AddScoped<AgentNotifier>();
 builder.Services.AddScoped<RecaptchaVerifier>();
 builder.Services.AddScoped<ChatService>();
 builder.Services.AddScoped<AgentService>();
+builder.Services.AddScoped<CrmService>();
 builder.Services.AddHostedService<HandySuites.Chatbot.Api.Workers.BotResumeWorker>();
 builder.Services.AddHostedService<HandySuites.Chatbot.Api.Workers.KbSeeder>();
 builder.Services.AddHostedService<HandySuites.Chatbot.Api.Workers.DataRetentionWorker>();

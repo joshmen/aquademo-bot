@@ -3,6 +3,10 @@ namespace HandySuites.Chatbot.Api.Models;
 /// <summary>
 /// Lead capturado durante una conversacion del chatbot (handoff / captura progresiva).
 /// LFPDPPP: no se persiste PII (name/email/phone/company) salvo que Consent == true.
+///
+/// Enriquecimiento (Fase AquaDemo): los campos de abajo se llenan SOLO con lo que el
+/// visitante dijo o con lo que se deriva de forma determinista (canal, dispositivo).
+/// Un campo null significa "no se capturo": la ficha lo oculta en vez de inventarlo.
 /// </summary>
 public class Lead
 {
@@ -25,14 +29,42 @@ public class Lead
     public string? Message { get; set; }
 
     // --- Clasificacion ---
-    /// <summary>Intencion inferida (ej. "pricing", "demo", "soporte").</summary>
+    /// <summary>Intencion inferida (ej. "cotizar", "agendar", "compra").</summary>
     public string? Intent { get; set; }
 
-    /// <summary>Motivo del handoff (ej. "explicit", "low_confidence", "intent_demo").</summary>
+    /// <summary>Motivo del handoff (ej. "explicit", "low_confidence", "auto_capture").</summary>
     public string? Reason { get; set; }
 
-    /// <summary>Origen/canal del lead (ej. "chatbot-web").</summary>
+    /// <summary>
+    /// Origen comercial. Campana cuando la conversacion trae referral/ctwa_clid/utm;
+    /// si no, "directo" (el visitante escribio al negocio) u "organico".
+    /// </summary>
     public string? Source { get; set; }
+
+    // --- Enriquecimiento derivado (nunca inventado) ---
+    /// <summary>Canal de la integracion por la que entro: web | whatsapp | facebook | instagram.</summary>
+    public string? Channel { get; set; }
+
+    /// <summary>User-Agent resumido. Solo para canal web: WhatsApp/Meta no exponen dispositivo.</summary>
+    public string? Device { get; set; }
+
+    /// <summary>Ciudad/zona declarada por el visitante o inferida por la conversacion.</summary>
+    public string? Location { get; set; }
+
+    /// <summary>Tipo de lugar declarado: "casa" | "oficina" | "negocio".</summary>
+    public string? PlaceType { get; set; }
+
+    /// <summary>Colonia declarada por el visitante (ej. "Centro").</summary>
+    public string? Colony { get; set; }
+
+    /// <summary>Id del catalogo compartido (p5, osof, alc, uv, filt, grifo, inst, mant).</summary>
+    public string? InterestId { get; set; }
+
+    /// <summary>Sugerencia derivada de InterestId. Ver Services.Catalog.SuggestionFor.</summary>
+    public string? Suggestion { get; set; }
+
+    /// <summary>Estado derivado en backend: "caliente" | "calificando" | "frio".</summary>
+    public string? Status { get; set; }
 
     // --- Consentimiento LFPDPPP ---
     /// <summary>El visitante acepto el aviso de privacidad. Sin esto, no se guarda PII.</summary>

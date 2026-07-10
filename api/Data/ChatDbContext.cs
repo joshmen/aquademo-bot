@@ -16,6 +16,10 @@ public class ChatDbContext : DbContext
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ChatMessage> Messages => Set<ChatMessage>();
     public DbSet<Lead> Leads => Set<Lead>();
+    public DbSet<Quote> Quotes => Set<Quote>();
+    public DbSet<Visit> Visits => Set<Visit>();
+    public DbSet<Equipment> Equipment => Set<Equipment>();
+    public DbSet<BotSettings> BotSettings => Set<BotSettings>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -55,6 +59,34 @@ public class ChatDbContext : DbContext
             e.HasOne(x => x.Conversation).WithMany()
                 .HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.SetNull);
         });
+
+        // ── CRM del backoffice (cotizaciones, agenda, mantenimiento) ──
+        // La conversacion es opcional: borrarla no borra el registro comercial.
+        b.Entity<Quote>(e =>
+        {
+            e.Property(x => x.Folio).HasMaxLength(24);
+            e.HasIndex(x => x.Folio).IsUnique();
+            e.HasIndex(x => x.CreadoEn);
+            e.HasOne(x => x.Conversation).WithMany()
+                .HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<Visit>(e =>
+        {
+            e.HasIndex(x => x.Day);
+            e.HasOne(x => x.Conversation).WithMany()
+                .HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<Equipment>(e =>
+        {
+            e.HasIndex(x => x.NextServiceOn);
+            e.HasOne(x => x.Conversation).WithMany()
+                .HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Fila unica (Id == 1): el demo tiene un solo tenant.
+        b.Entity<BotSettings>(e => e.Property(x => x.Id).ValueGeneratedNever());
 
         base.OnModelCreating(b);
     }
