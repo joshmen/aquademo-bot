@@ -1,0 +1,7 @@
+<!-- Avatar de marcador de posición. No es una persona real ni una foto. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Técnico Diego P.">
+  <rect width="64" height="64" rx="14" fill="#B0367A"/>
+  <circle cx="32" cy="24" r="9" fill="#ffffff" opacity=".22"/>
+  <path d="M12 60c0-11 9-18 20-18s20 7 20 18z" fill="#ffffff" opacity=".22"/>
+  <text x="32" y="39" text-anchor="middle" font-family="'Spline Sans Mono',ui-monospace,monospace" font-size="19" font-weight="700" fill="#ffffff">DP</text>
+</svg>

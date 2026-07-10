@@ -89,7 +89,36 @@ public class AgentService
             c.Id, c.PublicId, StatusStr(c.Status), ModeStr(c.Mode), c.Taken, c.AssignedAgentId,
             ChannelStr(c.Channel), c.VisitorName, c.VisitorEmail, c.OriginPage, c.Device, c.Location, c.CreadoEn,
             c.Messages.Select(m => new ThreadMessage(m.Id, RoleStr(m.Role), m.Content, m.CreadoEn, m.Confidence, m.AgentId)).ToList(),
-            lead is null ? null : new InboxLead(lead.Name, lead.Email, lead.Phone, lead.Company, lead.CompanySize, lead.Intent, lead.Reason, lead.Consent));
+            lead is null ? null : ToInboxLead(lead));
+    }
+
+    private static InboxLead ToInboxLead(Lead l) => new(
+        l.Name, l.Email, l.Phone, l.Company, l.CompanySize, l.Intent, l.Reason, l.Consent,
+        l.Channel, l.Source, l.Device, l.Location,
+        l.PlaceType, l.Colony, l.InterestId, Catalog.Find(l.InterestId)?.Name,
+        l.Suggestion, l.Status);
+
+    /// <summary>
+    /// Rastro de sistema en el hilo (cotizacion enviada, visita agendada, equipo registrado).
+    /// Lo ve el asesor en la bandeja y el visitante por SSE. No cambia el modo de la conversacion.
+    /// </summary>
+    public async Task<bool> PostSystemNoteAsync(int conversationId, string text, CancellationToken ct)
+    {
+        var c = await _db.Conversations.FirstOrDefaultAsync(x => x.Id == conversationId, ct);
+        if (c is null) return false;
+
+        var now = DateTime.UtcNow;
+        var note = new ChatMessage
+        {
+            ConversationId = conversationId, Role = MessageRole.System, Content = text, CreadoEn = now
+        };
+        _db.Messages.Add(note);
+        c.ActualizadoEn = now;
+        await _db.SaveChangesAsync(ct);
+
+        _reg.Publish(conversationId, new VisitorEvent("system", text, MessageId: note.Id));
+        await _hub.Clients.Group("agents").SendAsync("InboxActivity", new { conversationId, at = now }, ct);
+        return true;
     }
 
     public async Task<ThreadResponse?> TakeAsync(int id, string agentId, CancellationToken ct)
@@ -189,8 +218,11 @@ public class AgentService
             {
                 l.Id, l.ConversationId, l.Name, l.Email, l.Phone, l.Company, l.CompanySize,
                 l.Message, l.Intent, l.Reason, l.Source, l.Consent, l.CreadoEn, l.ActualizadoEn,
-                Channel = l.Conversation != null ? (ChatChannel?)l.Conversation.Channel : null,
-                Status = l.Conversation != null ? (ConversationStatus?)l.Conversation.Status : null,
+                l.PlaceType, l.Colony, l.InterestId, l.Suggestion,
+                LeadStatus = l.Status,
+                LeadChannel = l.Channel,
+                ConvChannel = l.Conversation != null ? (ChatChannel?)l.Conversation.Channel : null,
+                ConvStatus = l.Conversation != null ? (ConversationStatus?)l.Conversation.Status : null,
                 OriginPage = l.Conversation != null ? l.Conversation.OriginPage : null
             })
             .ToListAsync(ct);
@@ -198,16 +230,19 @@ public class AgentService
         var items = rows.Select(l => new LeadListItem(
             l.Id, l.ConversationId, l.Name, l.Email, l.Phone, l.Company, l.CompanySize,
             l.Message, l.Intent, l.Reason, l.Source, l.Consent, l.CreadoEn, l.ActualizadoEn,
-            l.Channel.HasValue ? ChannelStr(l.Channel.Value) : null,
-            l.Status.HasValue ? StatusStr(l.Status.Value) : null,
-            l.OriginPage)).ToList();
+            l.LeadChannel ?? (l.ConvChannel.HasValue ? ChannelStr(l.ConvChannel.Value) : null),
+            l.ConvStatus.HasValue ? StatusStr(l.ConvStatus.Value) : null,
+            l.OriginPage,
+            l.PlaceType, l.Colony, l.InterestId, Catalog.Find(l.InterestId)?.Name,
+            l.Suggestion, l.LeadStatus)).ToList();
 
         var todayStart = DateTime.UtcNow.Date;
         var weekStart = todayStart.AddDays(-7);
         var kpis = new LeadKpis(
             Total: rows.Count,
             ConContacto: rows.Count(l => !string.IsNullOrWhiteSpace(l.Phone) || !string.IsNullOrWhiteSpace(l.Email)),
-            ConConsentimiento: rows.Count(l => l.Consent),
+            Calientes: rows.Count(l => l.LeadStatus == "caliente"),
+            Calificando: rows.Count(l => l.LeadStatus == "calificando"),
             Hoy: rows.Count(l => l.CreadoEn >= todayStart),
             Semana: rows.Count(l => l.CreadoEn >= weekStart));
 

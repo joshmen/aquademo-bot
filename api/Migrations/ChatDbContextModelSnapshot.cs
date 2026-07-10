@@ -303,6 +303,14 @@ namespace HandySuites.Chatbot.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("actualizado_en");
 
+                    b.Property<string>("Channel")
+                        .HasColumnType("text")
+                        .HasColumnName("channel");
+
+                    b.Property<string>("Colony")
+                        .HasColumnType("text")
+                        .HasColumnName("colony");
+
                     b.Property<string>("Company")
                         .HasColumnType("text")
                         .HasColumnName("company");
@@ -335,6 +343,10 @@ namespace HandySuites.Chatbot.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("creado_en");
 
+                    b.Property<string>("Device")
+                        .HasColumnType("text")
+                        .HasColumnName("device");
+
                     b.Property<string>("Email")
                         .HasColumnType("text")
                         .HasColumnName("email");
@@ -342,6 +354,14 @@ namespace HandySuites.Chatbot.Api.Migrations
                     b.Property<string>("Intent")
                         .HasColumnType("text")
                         .HasColumnName("intent");
+
+                    b.Property<string>("InterestId")
+                        .HasColumnType("text")
+                        .HasColumnName("interest_id");
+
+                    b.Property<string>("Location")
+                        .HasColumnType("text")
+                        .HasColumnName("location");
 
                     b.Property<string>("Message")
                         .HasColumnType("text")
@@ -359,6 +379,10 @@ namespace HandySuites.Chatbot.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("phone");
 
+                    b.Property<string>("PlaceType")
+                        .HasColumnType("text")
+                        .HasColumnName("place_type");
+
                     b.Property<string>("Reason")
                         .HasColumnType("text")
                         .HasColumnName("reason");
@@ -366,6 +390,14 @@ namespace HandySuites.Chatbot.Api.Migrations
                     b.Property<string>("Source")
                         .HasColumnType("text")
                         .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Suggestion")
+                        .HasColumnType("text")
+                        .HasColumnName("suggestion");
 
                     b.HasKey("Id")
                         .HasName("pk_leads");
@@ -375,6 +407,260 @@ namespace HandySuites.Chatbot.Api.Migrations
                         .HasDatabaseName("ix_leads_conversation_id");
 
                     b.ToTable("leads", (string)null);
+                });
+
+            modelBuilder.Entity("HandySuites.Chatbot.Api.Models.BotSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actualizado_en");
+
+                    b.Property<bool>("AfterHours")
+                        .HasColumnType("boolean")
+                        .HasColumnName("after_hours");
+
+                    b.Property<bool>("AskPhone")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ask_phone");
+
+                    b.Property<string>("BotName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("bot_name");
+
+                    b.Property<bool>("Calc")
+                        .HasColumnType("boolean")
+                        .HasColumnName("calc");
+
+                    b.Property<string>("Greeting")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("greeting");
+
+                    b.Property<bool>("Handoff")
+                        .HasColumnType("boolean")
+                        .HasColumnName("handoff");
+
+                    b.Property<string>("PriceRule")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("price_rule");
+
+                    b.Property<bool>("RemindersOn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reminders_on");
+
+                    b.Property<string>("Tone")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("tone");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bot_settings");
+
+                    b.ToTable("bot_settings", (string)null);
+                });
+
+            modelBuilder.Entity("HandySuites.Chatbot.Api.Models.Equipment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("channel");
+
+                    b.Property<string>("ClientName")
+                        .HasColumnType("text")
+                        .HasColumnName("client_name");
+
+                    b.Property<int?>("ConversationId")
+                        .HasColumnType("integer")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateOnly>("InstalledOn")
+                        .HasColumnType("date")
+                        .HasColumnName("installed_on");
+
+                    b.Property<int>("IntervalMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("interval_months");
+
+                    b.Property<DateOnly?>("LastServiceOn")
+                        .HasColumnType("date")
+                        .HasColumnName("last_service_on");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<DateOnly>("NextServiceOn")
+                        .HasColumnType("date")
+                        .HasColumnName("next_service_on");
+
+                    b.Property<string>("ReminderStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reminder_status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_equipment");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_equipment_conversation_id");
+
+                    b.HasIndex("NextServiceOn")
+                        .HasDatabaseName("ix_equipment_next_service_on");
+
+                    b.ToTable("equipment", (string)null);
+                });
+
+            modelBuilder.Entity("HandySuites.Chatbot.Api.Models.Quote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("channel");
+
+                    b.Property<string>("ClientName")
+                        .HasColumnType("text")
+                        .HasColumnName("client_name");
+
+                    b.Property<int?>("ConversationId")
+                        .HasColumnType("integer")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Folio")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("folio");
+
+                    b.Property<string>("ItemsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("items_json");
+
+                    b.Property<decimal>("Monto")
+                        .HasColumnType("numeric")
+                        .HasColumnName("monto");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("summary");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quotes");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_quotes_conversation_id");
+
+                    b.HasIndex("CreadoEn")
+                        .HasDatabaseName("ix_quotes_creado_en");
+
+                    b.HasIndex("Folio")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quotes_folio");
+
+                    b.ToTable("quotes", (string)null);
+                });
+
+            modelBuilder.Entity("HandySuites.Chatbot.Api.Models.Visit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClientName")
+                        .HasColumnType("text")
+                        .HasColumnName("client_name");
+
+                    b.Property<int?>("ConversationId")
+                        .HasColumnType("integer")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<string>("Hour")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("hour");
+
+                    b.Property<string>("ServiceId")
+                        .HasColumnType("text")
+                        .HasColumnName("service_id");
+
+                    b.Property<string>("ServiceName")
+                        .HasColumnType("text")
+                        .HasColumnName("service_name");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TechnicianId")
+                        .HasColumnType("text")
+                        .HasColumnName("technician_id");
+
+                    b.Property<string>("TechnicianName")
+                        .HasColumnType("text")
+                        .HasColumnName("technician_name");
+
+                    b.Property<string>("Zone")
+                        .HasColumnType("text")
+                        .HasColumnName("zone");
+
+                    b.HasKey("Id")
+                        .HasName("pk_visits");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_visits_conversation_id");
+
+                    b.HasIndex("Day")
+                        .HasDatabaseName("ix_visits_day");
+
+                    b.ToTable("visits", (string)null);
                 });
 
             modelBuilder.Entity("HandySuites.Chatbot.Api.Models.ChatMessage", b =>
@@ -408,6 +694,39 @@ namespace HandySuites.Chatbot.Api.Migrations
                         .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_leads_conversations_conversation_id");
+
+                    b.Navigation("Conversation");
+                });
+
+            modelBuilder.Entity("HandySuites.Chatbot.Api.Models.Equipment", b =>
+                {
+                    b.HasOne("HandySuites.Chatbot.Api.Models.Conversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_equipment_conversations_conversation_id");
+
+                    b.Navigation("Conversation");
+                });
+
+            modelBuilder.Entity("HandySuites.Chatbot.Api.Models.Quote", b =>
+                {
+                    b.HasOne("HandySuites.Chatbot.Api.Models.Conversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_quotes_conversations_conversation_id");
+
+                    b.Navigation("Conversation");
+                });
+
+            modelBuilder.Entity("HandySuites.Chatbot.Api.Models.Visit", b =>
+                {
+                    b.HasOne("HandySuites.Chatbot.Api.Models.Conversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_visits_conversations_conversation_id");
 
                     b.Navigation("Conversation");
                 });

@@ -57,6 +57,9 @@ services:
     restart: unless-stopped
     environment:
       NEXT_PUBLIC_CHATBOT_URL: "${NEXT_PUBLIC_CHATBOT_URL:-http://localhost:1054}"
+      NEXT_PUBLIC_ADMIN_URL: "${NEXT_PUBLIC_ADMIN_URL:-http://localhost:3021}"
+      NEXT_PUBLIC_ACCENT: "${NEXT_PUBLIC_ACCENT:-#0B72C4}"
+      NEXT_PUBLIC_CLIENT_MODE: "${NEXT_PUBLIC_CLIENT_MODE:-0}"
     ports:
       - "127.0.0.1:3020:1084"
     depends_on:
@@ -70,6 +73,7 @@ services:
     restart: unless-stopped
     environment:
       NEXT_PUBLIC_CHATBOT_URL: "${NEXT_PUBLIC_CHATBOT_URL:-http://localhost:1054}"
+      NEXT_PUBLIC_LANDING_URL: "${NEXT_PUBLIC_LANDING_URL:-http://localhost:3020}"
       JWT_SECRET: "${JWT_SECRET:-DevelopmentSecretKeyThatIsAtLeast256BitsLong_1234567890123456789012345678901234567890}"
       JWT_ISSUER: "${JWT_ISSUER:-ChatbotSuite}"
       JWT_AUDIENCE: "${JWT_AUDIENCE:-ChatbotSuiteUsers}"

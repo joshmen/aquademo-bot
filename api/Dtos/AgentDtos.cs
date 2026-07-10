@@ -16,9 +16,16 @@ public record InboxListResponse(List<InboxItem> Items, InboxCounts Counts, Inbox
 // ── Hilo (detalle) ──
 public record ThreadMessage(long Id, string Role, string Content, DateTime CreadoEn, double? Confidence, string? AgentId);
 
+/// <summary>
+/// Ficha del lead. Todo campo null significa "no se capturo": el backoffice lo
+/// oculta en vez de pintar un placeholder.
+/// </summary>
 public record InboxLead(
     string? Name, string? Email, string? Phone, string? Company, string? CompanySize,
-    string? Intent, string? Reason, bool Consent);
+    string? Intent, string? Reason, bool Consent,
+    string? Channel, string? Source, string? Device, string? Location,
+    string? PlaceType, string? Colony, string? InterestId, string? InterestName,
+    string? Suggestion, string? LeadStatus);
 
 public record ThreadResponse(
     int Id, Guid PublicId, string Status, string Mode, bool Taken, string? AssignedAgentId,
@@ -30,14 +37,17 @@ public record AgentSendRequest(string Message);
 public record BadgesResponse(int InboxWaiting);
 
 // ── Leads (lista real desde tabla leads + conversacion asociada) ──
+/// <summary>`Status` es el estado de la CONVERSACION; `LeadStatus` el del lead (caliente/calificando/frio).</summary>
 public record LeadListItem(
     int Id, int? ConversationId, string? Name, string? Email, string? Phone, string? Company,
     string? CompanySize, string? Message, string? Intent, string? Reason, string? Source, bool Consent,
     DateTime CreadoEn, DateTime? ActualizadoEn,
-    string? Channel, string? Status, string? OriginPage);
+    string? Channel, string? Status, string? OriginPage,
+    string? PlaceType, string? Colony, string? InterestId, string? InterestName,
+    string? Suggestion, string? LeadStatus);
 
 /// <summary>KPIs del header de Leads (todos reales).</summary>
-public record LeadKpis(int Total, int ConContacto, int ConConsentimiento, int Hoy, int Semana);
+public record LeadKpis(int Total, int ConContacto, int Calientes, int Calificando, int Hoy, int Semana);
 
 public record LeadListResponse(List<LeadListItem> Items, LeadKpis Kpis);
 

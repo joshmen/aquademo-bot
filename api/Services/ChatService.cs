@@ -74,6 +74,12 @@ public class ChatService
         conv.LastVisitorAt = now;
         conv.ActualizadoEn = now;
         if (conv.Mode == ConversationMode.Human) conv.UnreadForAgent += 1;
+
+        // Enriquecimiento del lead en CADA turno del visitante, tambien cuando la
+        // conversacion ya la tomo un asesor: los datos que el cliente escribe a la
+        // persona valen igual que los que le escribe al bot.
+        await EnrichLeadFromTurnAsync(conv, message, ct);
+
         await _db.SaveChangesAsync(ct);
 
         // MODO HUMANO: el bot NO responde. Empuja al agente; el visitante espera por SSE.
@@ -104,10 +110,6 @@ public class ChatService
             yield return ChatJson.S(new { done = true, handoff = false });
             yield break;
         }
-
-        // Captura progresiva de lead: si el visitante dejo telefono/email/nombre o intencion de
-        // cotizar/agendar, crea/actualiza el lead aunque no haya clic explicito en handoff.
-        await TryAutoCaptureLeadAsync(conv, message, ct);
 
         // HANDOFF EXPLICITO POR TEXTO ("quiero hablar con un asesor humano").
         // Se evalua ANTES del RAG: pedir un humano no es una pregunta que el bot deba responder.
@@ -279,7 +281,7 @@ public class ChatService
         var lead = await _db.Leads.FirstOrDefaultAsync(l => l.ConversationId == conv.Id);
         if (lead == null)
         {
-            lead = new Lead { ConversationId = conv.Id, Source = "chatbot-web", CreadoEn = DateTime.UtcNow };
+            lead = new Lead { ConversationId = conv.Id, CreadoEn = DateTime.UtcNow };
             _db.Leads.Add(lead);
         }
 
@@ -298,85 +300,44 @@ public class ChatService
             if (!lead.Consent) { lead.Consent = true; lead.ConsentAt = DateTime.UtcNow; }
         }
 
-        lead.ActualizadoEn = DateTime.UtcNow;
+        LeadEnricher.ApplySourceMetadata(lead, conv);
+        LeadEnricher.ApplyDerived(lead);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // Captura progresiva de lead a partir del texto del visitante (sin clic explicito).
+    // Enriquecimiento progresivo del lead a partir del texto del visitante.
+    // La extraccion vive en LeadEnricher (deterministica, forma de tool `update_lead`).
+    // Aqui solo se decide si vale la pena crear/tocar la fila. No hace SaveChanges:
+    // el llamador lo agrupa con la persistencia del mensaje.
     // ─────────────────────────────────────────────────────────────────────────
-    private static readonly Regex EmailRx = new(
-        @"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", RegexOptions.Compiled);
-    private static readonly Regex PhoneRx = new(
-        @"(\+?\d[\d\s().\-]{7,}\d)", RegexOptions.Compiled);
-    private static readonly Regex NameRx = new(
-        @"(?:me llamo|mi nombre es|soy)\s+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)",
-        RegexOptions.Compiled);
-
-    private async Task TryAutoCaptureLeadAsync(Conversation conv, string rawMessage, CancellationToken ct)
+    private async Task EnrichLeadFromTurnAsync(Conversation conv, string rawMessage, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(rawMessage)) return;
-
-        var email = ExtractEmail(rawMessage);
-        var phone = ExtractPhone(rawMessage);
-        var name = ExtractName(rawMessage);
-        var intent = DetectIntent(rawMessage);
-        var hasContact = email != null || phone != null;
-
-        // Sin contacto, sin intencion y sin nombre: no hay nada que capturar.
-        if (!hasContact && intent == null && name == null) return;
+        var update = LeadEnricher.ExtractFromTurn(rawMessage);
 
         var lead = await _db.Leads.FirstOrDefaultAsync(l => l.ConversationId == conv.Id, ct);
-        if (lead == null)
+
+        // Turno sin datos y sin lead previo: no se crea una fila vacia.
+        if (lead is null && !update.HasAnything) return;
+
+        if (lead is null)
         {
-            lead = new Lead { ConversationId = conv.Id, Source = "chatbot-web", CreadoEn = DateTime.UtcNow };
+            lead = new Lead { ConversationId = conv.Id, CreadoEn = DateTime.UtcNow };
             _db.Leads.Add(lead);
         }
 
         lead.Reason ??= "auto_capture";
-        if (intent != null) lead.Intent ??= intent;
 
-        if (hasContact)
-        {
-            // Consentimiento implicito operativo: el visitante escribio su contacto para cotizacion.
-            if (email != null) lead.Email = email;
-            if (phone != null) lead.Phone = phone;
-            if (name != null && string.IsNullOrWhiteSpace(lead.Name)) lead.Name = name;
-            if (!lead.Consent)
-            {
-                lead.Consent = true;
-                lead.ConsentAt = DateTime.UtcNow;
-                lead.Reason = "auto_capture";
-            }
-        }
+        LeadEnricher.Merge(lead, update);
+        LeadEnricher.ApplySourceMetadata(lead, conv);
+        LeadEnricher.ApplyDerived(lead);
 
         // Nombre declarado explicitamente: util para que el asesor salude en la bandeja.
-        if (name != null && string.IsNullOrWhiteSpace(conv.VisitorName)) conv.VisitorName = name;
+        if (update.Name is not null && string.IsNullOrWhiteSpace(conv.VisitorName))
+            conv.VisitorName = update.Name;
 
-        lead.ActualizadoEn = DateTime.UtcNow;
         _log.LogInformation(
-            "Auto-captura de lead (conv {Id}): contacto={Contacto} intent={Intent}", conv.Id, hasContact, intent);
-    }
-
-    private static string? ExtractEmail(string text)
-    {
-        var m = EmailRx.Match(text);
-        return m.Success ? m.Value.Trim() : null;
-    }
-
-    private static string? ExtractPhone(string text)
-    {
-        foreach (Match m in PhoneRx.Matches(text))
-        {
-            var digits = new string(m.Value.Where(char.IsDigit).ToArray());
-            if (digits.Length is >= 10 and <= 13) return m.Value.Trim();
-        }
-        return null;
-    }
-
-    private static string? ExtractName(string text)
-    {
-        var m = NameRx.Match(text);
-        return m.Success ? m.Groups[1].Value.Trim() : null;
+            "Enriquecimiento de lead (conv {Id}): interes={Interest} lugar={Place} estado={Status}",
+            conv.Id, lead.InterestId, lead.PlaceType, lead.Status);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -431,16 +392,6 @@ public class ChatService
         foreach (var ch in decomposed)
             if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark) sb.Append(ch);
         return sb.ToString().Normalize(NormalizationForm.FormC);
-    }
-
-    private static string? DetectIntent(string text)
-    {
-        var t = text.ToLowerInvariant();
-        if (t.Contains("cotiz")) return "cotizar";
-        if (t.Contains("agend") || t.Contains("instalar") || t.Contains("instalacion") || t.Contains("instalación"))
-            return "agendar";
-        if (t.Contains("comprar") || t.Contains("precio") || t.Contains("me interesa")) return "compra";
-        return null;
     }
 
     private async Task<List<KbHit>> SearchKbAsync(string query, CancellationToken ct)
