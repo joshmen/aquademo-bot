@@ -3,7 +3,7 @@ using System.Globalization;
 namespace HandySuites.Chatbot.Api.Services;
 
 /// <summary>Un producto o servicio del catálogo AquaDemo.</summary>
-public sealed record CatalogItem(string Id, string Name, string Desc, decimal Price, string[] Kw);
+public sealed record CatalogItem(string Id, string Name, string Desc, decimal Price, string[] Kw, string? ImageUrl);
 
 /// <summary>
 /// Catálogo AquaDemo — ESPEJO GENERADO. No editar aquí.
@@ -19,21 +19,29 @@ public static class Catalog
     public static readonly IReadOnlyList<CatalogItem> Items = new[]
     {
         new CatalogItem("p5", "Purificador 5 etapas", "Ósmosis inversa PKRO100-5P · 100 GPD", 7900m,
-            new[] { "5 etapas", "cinco etapas", "pkro", "osmosis", "ósmosis", "purificador" }),
+            new[] { "5 etapas", "cinco etapas", "pkro", "osmosis", "ósmosis", "purificador" },
+            "https://via.placeholder.com/150/0000FF/FFFFFF?text=Purificador5Etapas"),
         new CatalogItem("osof", "Ósmosis inversa · oficina", "Equipo de alto consumo para oficina o negocio", 12900m,
-            new[] { "oficina", "negocio", "consultorio", "personas", "empresa" }),
+            new[] { "oficina", "negocio", "consultorio", "personas", "empresa" },
+            "https://via.placeholder.com/150/00FF00/FFFFFF?text=OsmosisOficina"),
         new CatalogItem("alc", "Módulo agua alcalina", "Mejora de mineralización y pH", 2400m,
-            new[] { "alcalina", "alcalino", "ph", "mineraliz" }),
+            new[] { "alcalina", "alcalino", "ph", "mineraliz" },
+            "https://via.placeholder.com/150/FF0000/FFFFFF?text=AguaAlcalina"),
         new CatalogItem("uv", "Lámpara luz ultravioleta", "Esterilización UV del agua", 1850m,
-            new[] { "uv", "ultravioleta", "lámpara", "lampara", "esteriliz" }),
+            new[] { "uv", "ultravioleta", "lámpara", "lampara", "esteriliz" },
+            "https://via.placeholder.com/150/FFFF00/000000?text=LuzUV"),
         new CatalogItem("filt", "Cambio de filtros", "Prefiltros + carbón · servicio incluido", 1200m,
-            new[] { "filtro", "filtros", "repuesto", "cambio de filtro" }),
+            new[] { "filtro", "filtros", "repuesto", "cambio de filtro" },
+            "https://via.placeholder.com/150/00FFFF/000000?text=CambioFiltros"),
         new CatalogItem("grifo", "Grifo de agua potable", "Grifo de cocina o despachador", 650m,
-            new[] { "grifo", "llave", "despachador" }),
+            new[] { "grifo", "llave", "despachador" },
+            "https://via.placeholder.com/150/FF00FF/FFFFFF?text=GrifoAgua"),
         new CatalogItem("inst", "Instalación", "Visita e instalación por técnico", 900m,
-            new[] { "instala", "instalación", "instalacion", "montaje" }),
+            new[] { "instala", "instalación", "instalacion", "montaje" },
+            "https://via.placeholder.com/150/800000/FFFFFF?text=Instalacion"),
         new CatalogItem("mant", "Mantenimiento", "Revisión, limpieza y detección de fugas", 850m,
-            new[] { "mantenimiento", "servicio", "revisión", "revision", "fuga", "sarro" }),
+            new[] { "mantenimiento", "servicio", "revisión", "revision", "fuga", "sarro" },
+            "https://via.placeholder.com/150/008000/FFFFFF?text=Mantenimiento"),
     };
 
     /// <summary>Servicios (mano de obra): no requieren una línea de instalación aparte.</summary>
