@@ -34,7 +34,7 @@ var openAiKey = builder.Configuration["Ai:ApiKey"]
     ?? Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? "";
 builder.Services.AddHttpClient("OpenAI", c =>
 {
-    c.BaseAddress = new Uri("https://api.openai.com/");
+    c.BaseAddress = new Uri(builder.Configuration["Ai:BaseUrl"] ?? "https://api.openai.com/v1/");
     if (!string.IsNullOrEmpty(openAiKey))
         c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", openAiKey);
     c.Timeout = TimeSpan.FromSeconds(60);

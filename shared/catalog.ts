@@ -1,18 +1,10 @@
 /**
- * Catálogo AquaDemo — FUENTE ÚNICA.
+ * Catálogo AquaDemo — ESPEJO GENERADO. No editar aquí.
  *
- * `admin/` y `widget/` son paquetes npm independientes, cada uno con su propio
- * Dockerfile que solo copia su directorio: un `import '../../shared/catalog'`
- * compila en local pero rompe la imagen. Por eso este archivo se replica como
- * espejo byte a byte en:
- *
- *   - admin/src/lib/catalog.ts   (espejo TS)
- *   - widget/src/lib/catalog.ts  (espejo TS)
- *   - api/Services/Catalog.cs    (espejo C#)
- *
- * Cualquier cambio aquí debe copiarse a los tres. `id`, `price` y `kw` son el
- * contrato compartido: el bot detecta por `kw`, el backoffice cotiza por `price`
- * y el lead guarda `interestId`.
+ * Fuente única: `shared/catalog.ts` en la raíz del monorepo. Este archivo es una
+ * copia porque `widget/` se empaqueta con un Dockerfile que solo copia `widget/`,
+ * así que no puede importar fuera de su raíz. Edita `shared/catalog.ts` y cópialo
+ * de nuevo a los tres espejos (admin, widget, api/Services/Catalog.cs).
  */
 
 export type CatalogId = 'p5' | 'osof' | 'alc' | 'uv' | 'filt' | 'grifo' | 'inst' | 'mant';
@@ -37,16 +29,16 @@ export const CATALOG: readonly CatalogItem[] = [
   { id: 'mant', name: 'Mantenimiento', desc: 'Revisión, limpieza y detección de fugas', price: 850, kw: ['mantenimiento', 'servicio', 'revisión', 'revision', 'fuga', 'sarro'] },
 ] as const;
 
-/** Foto por producto. Reutiliza los assets de la landing (no hay fotos inventadas). */
+/** Foto propia por producto (generada con Nano Banana segun la descripcion de cada uno). */
 export const PRODUCT_IMAGE: Record<CatalogId, string> = {
-  p5: 'bajo-tarja',
-  osof: 'familia',
-  alc: 'familia',
-  uv: 'bajo-tarja',
-  filt: 'instalacion',
-  grifo: 'grifo',
-  inst: 'instalacion',
-  mant: 'instalacion',
+  p5: 'products/p5',
+  osof: 'products/osof',
+  alc: 'products/alc',
+  uv: 'products/uv',
+  filt: 'products/filt',
+  grifo: 'products/grifo',
+  inst: 'products/inst',
+  mant: 'products/mant',
 };
 
 /** Ruta pública de la foto. `admin/` y `widget/` sirven ambos `/demo-assets/renovacion/`. */

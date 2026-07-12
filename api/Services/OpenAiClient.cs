@@ -47,11 +47,12 @@ public class OpenAiClient
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         var model = _cfg["Ai:EmbeddingModel"] ?? "text-embedding-3-small";
-        var payload = new { model, input = text.Length > 8000 ? text[..8000] : text };
+        var dims = int.TryParse(_cfg["Ai:EmbeddingDimensions"], out var dv) ? (int?)dv : null;
+        var payload = new { model, input = text.Length > 8000 ? text[..8000] : text, dimensions = dims };
         try
         {
             var client = _http.CreateClient("OpenAI");
-            using var resp = await client.PostAsync("v1/embeddings", JsonBody(payload), ct);
+            using var resp = await client.PostAsync("embeddings", JsonBody(payload), ct);
             if (!resp.IsSuccessStatusCode)
             {
                 _log.LogError("OpenAI embeddings error {Code}", resp.StatusCode);
@@ -76,7 +77,7 @@ public class OpenAiClient
         try
         {
             var client = _http.CreateClient("OpenAI");
-            using var resp = await client.PostAsync("v1/moderations", JsonBody(payload), ct);
+            using var resp = await client.PostAsync("moderations", JsonBody(payload), ct);
             if (!resp.IsSuccessStatusCode)
             {
                 _log.LogWarning("OpenAI moderation error {Code} (fail-open)", resp.StatusCode);
@@ -115,7 +116,7 @@ public class OpenAiClient
         };
 
         var client = _http.CreateClient("OpenAI");
-        using var req = new HttpRequestMessage(HttpMethod.Post, "v1/chat/completions") { Content = JsonBody(payload) };
+        using var req = new HttpRequestMessage(HttpMethod.Post, "chat/completions") { Content = JsonBody(payload) };
         using var resp = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
         if (!resp.IsSuccessStatusCode)
         {

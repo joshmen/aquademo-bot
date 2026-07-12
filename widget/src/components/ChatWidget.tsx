@@ -14,6 +14,10 @@ import {
 
 const BRAND = 'AquaDemo';
 
+// Cierre por inactividad: si no hay mensajes nuevos en este tiempo, se cierra el panel
+// y se reinicia la sesion. Cambia solo este numero para ajustar el tiempo.
+const INACTIVITY_MS = 2 * 60 * 1000; // 2 minutos
+
 type Role = 'visitor' | 'bot' | 'agent' | 'system';
 interface Msg { id: string; role: Role; text: string; }
 
@@ -128,6 +132,23 @@ export function ChatWidget({ open = true, embed = false, onClose }: { open?: boo
 
     return () => { stopped = true; if (timer) clearTimeout(timer); sub.close(); subRef.current = null; };
   }, [publicId, handleIncoming]);
+
+  // Cierre por inactividad: el timer se reinicia con cada mensaje nuevo (actividad). Si pasa
+  // INACTIVITY_MS sin mensajes, cierra el panel y reinicia la sesion (nueva conversacion al reabrir).
+  useEffect(() => {
+    if (!open || !publicId) return;
+    const timer = setTimeout(() => {
+      subRef.current?.close();
+      subRef.current = null;
+      seenIncomingRef.current = new Set();
+      lastIncomingIdRef.current = undefined;
+      setHandoff('none');
+      setMsgs([]);
+      setPublicId(null);
+      onClose?.();
+    }, INACTIVITY_MS);
+    return () => clearTimeout(timer);
+  }, [open, publicId, msgs.length, onClose]);
 
   useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight; }, [msgs, sending]);
 

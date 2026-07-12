@@ -29,16 +29,16 @@ export const CATALOG: readonly CatalogItem[] = [
   { id: 'mant', name: 'Mantenimiento', desc: 'Revisión, limpieza y detección de fugas', price: 850, kw: ['mantenimiento', 'servicio', 'revisión', 'revision', 'fuga', 'sarro'] },
 ] as const;
 
-/** Foto por producto. Reutiliza los assets de la landing (no hay fotos inventadas). */
+/** Foto propia por producto (generada con Nano Banana segun la descripcion de cada uno). */
 export const PRODUCT_IMAGE: Record<CatalogId, string> = {
-  p5: 'bajo-tarja',
-  osof: 'familia',
-  alc: 'familia',
-  uv: 'bajo-tarja',
-  filt: 'instalacion',
-  grifo: 'grifo',
-  inst: 'instalacion',
-  mant: 'instalacion',
+  p5: 'products/p5',
+  osof: 'products/osof',
+  alc: 'products/alc',
+  uv: 'products/uv',
+  filt: 'products/filt',
+  grifo: 'products/grifo',
+  inst: 'products/inst',
+  mant: 'products/mant',
 };
 
 /** Ruta pública de la foto. `admin/` y `widget/` sirven ambos `/demo-assets/renovacion/`. */

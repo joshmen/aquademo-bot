@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ChatWidget } from './ChatWidget';
 
 /**
@@ -17,10 +17,12 @@ export function ChatLauncher() {
     return () => window.removeEventListener('aquademo:open-chat', openChat);
   }, []);
 
+  const close = useCallback(() => setOpen(false), []);
+
   return (
     <>
       <div className={open ? 'wpanel won' : 'wpanel'} data-screen-label="Cajita del bot">
-        <ChatWidget open={open} onClose={() => setOpen(false)} />
+        <ChatWidget open={open} onClose={close} />
       </div>
       <div className="bot" data-screen-label="Widget bot" onClick={() => setOpen((v) => !v)}>
         <div className="bic">
