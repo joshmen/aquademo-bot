@@ -10,7 +10,11 @@ const brand = 'AquaDemo';
 const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3021';
 
 const VIDEO_SRC = '/demo-assets/video/water-lead-agent-demo.mp4';
-const HERO_POSTER = '/demo-assets/renovacion/hero.png';
+const HERO_VIDEO = '/demo-assets/video/hero-video.mp4';
+// Cada poster es el primer frame real de su video correspondiente, para que no
+// haya un salto visual entre la imagen estatica y el arranque del autoplay.
+const HERO_POSTER = '/demo-assets/renovacion/hero-video-poster.jpg';
+const VIDEO_POSTER = '/demo-assets/renovacion/water-lead-agent-demo-poster.jpg';
 
 // El equipo estrella se pinta oscuro; el resto en blanco.
 const FEATURED_ID = 'p5';
@@ -65,7 +69,7 @@ export default function Home() {
 
       {/* 1 · Hero */}
       <div className="hero" data-screen-label="Hero">
-        <HeroVideo src={VIDEO_SRC} poster={HERO_POSTER} />
+        <HeroVideo src={HERO_VIDEO} poster={HERO_POSTER} />
         <div className="wrap" style={{ position: 'relative', zIndex: 1 }}>
           <div style={{ maxWidth: 660 }}>
             <div className="kick">Página + bot + backoffice · purificadores</div>
@@ -172,7 +176,7 @@ export default function Home() {
           <h2 className="h2">Del mensaje al lead,<br />en una sola pantalla.</h2>
           <p className="lead">La conversación completa: el visitante pregunta, el bot califica y el lead aparece en la bandeja.</p>
           <div className="vid">
-            <video className="vfill" src={VIDEO_SRC} poster={HERO_POSTER} controls preload="metadata" playsInline />
+            <video className="vfill" src={VIDEO_SRC} poster={VIDEO_POSTER} controls preload="metadata" playsInline />
           </div>
         </div>
       </div>
